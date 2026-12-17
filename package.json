@@ -1,0 +1,11 @@
+{
+  "name": "escala-de-folgas",
+  "version": "1.0.0",
+  "description": "Monta escalas de folga (5x2 e outras) para lojas e pequenas empresas, direto no navegador.",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "test": "node --test \"testes/**/*.test.js\""
+  },
+  "engines": { "node": ">=18" }
+}

@@ -1,0 +1,203 @@
+{
+ "versao": 1,
+ "loja": {
+  "nome": "Loja exemplo (3 pessoas)",
+  "inicio": "2026-12-16",
+  "fim": "2028-01-02",
+  "abre": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   false
+  ],
+  "minimo": 2,
+  "diasTrabalho": 5,
+  "rodizio": 5,
+  "feriadoExtra": true,
+  "limiteHoras": 42
+ },
+ "funcs": [
+  {
+   "id": "f1",
+   "nome": "Pessoa 1",
+   "cor": "#0F7B6C",
+   "horas": 8,
+   "horario": "",
+   "seq": 0,
+   "admissao": "",
+   "desligamento": ""
+  },
+  {
+   "id": "f2",
+   "nome": "Pessoa 2",
+   "cor": "#C2410C",
+   "horas": 8,
+   "horario": "",
+   "seq": 3,
+   "admissao": "",
+   "desligamento": ""
+  },
+  {
+   "id": "f3",
+   "nome": "Pessoa 3",
+   "cor": "#6D28D9",
+   "horas": 8,
+   "horario": "",
+   "seq": 3,
+   "admissao": "",
+   "desligamento": ""
+  }
+ ],
+ "excecoes": [
+  {
+   "id": "e1",
+   "func": "f3",
+   "tipo": "ferias",
+   "de": "2026-12-07",
+   "ate": "2026-12-16",
+   "obs": ""
+  },
+  {
+   "id": "e2",
+   "func": "f3",
+   "tipo": "folga",
+   "de": "2026-12-18",
+   "ate": "2026-12-18",
+   "obs": ""
+  },
+  {
+   "id": "e3",
+   "func": "f3",
+   "tipo": "falta",
+   "de": "2026-12-24",
+   "ate": "2026-12-24",
+   "obs": ""
+  },
+  {
+   "id": "e4",
+   "func": "f3",
+   "tipo": "folga",
+   "de": "2026-12-26",
+   "ate": "2026-12-26",
+   "obs": ""
+  },
+  {
+   "id": "e5",
+   "func": "f3",
+   "tipo": "falta",
+   "de": "2026-12-28",
+   "ate": "2026-12-28",
+   "obs": ""
+  }
+ ],
+ "dias": [
+  {
+   "data": "2026-12-25",
+   "nome": "Natal",
+   "tipo": "feriado"
+  },
+  {
+   "data": "2026-12-31",
+   "nome": "Após o meio-dia, Véspera de Ano Novo",
+   "tipo": "aberta"
+  },
+  {
+   "data": "2027-01-01",
+   "nome": "Ano Novo",
+   "tipo": "feriado"
+  },
+  {
+   "data": "2027-01-02",
+   "nome": "Loja fechada",
+   "tipo": "fechada"
+  },
+  {
+   "data": "2027-02-08",
+   "nome": "Segunda de Carnaval",
+   "tipo": "aberta"
+  },
+  {
+   "data": "2027-02-09",
+   "nome": "Carnaval",
+   "tipo": "aberta"
+  },
+  {
+   "data": "2027-02-10",
+   "nome": "Quarta-feira de Cinzas",
+   "tipo": "aberta"
+  },
+  {
+   "data": "2027-03-26",
+   "nome": "Sexta-feira Santa",
+   "tipo": "feriado"
+  },
+  {
+   "data": "2027-04-21",
+   "nome": "Dia de Tiradentes",
+   "tipo": "feriado"
+  },
+  {
+   "data": "2027-05-01",
+   "nome": "Dia Mundial do Trabalho",
+   "tipo": "feriado"
+  },
+  {
+   "data": "2027-05-27",
+   "nome": "Corpus Christi",
+   "tipo": "feriado"
+  },
+  {
+   "data": "2027-08-15",
+   "nome": "Feriado municipal",
+   "tipo": "feriado"
+  },
+  {
+   "data": "2027-09-07",
+   "nome": "Independência do Brasil",
+   "tipo": "feriado"
+  },
+  {
+   "data": "2027-10-12",
+   "nome": "Nossa Senhora Aparecida",
+   "tipo": "feriado"
+  },
+  {
+   "data": "2027-10-15",
+   "nome": "Dia do Professor",
+   "tipo": "aberta"
+  },
+  {
+   "data": "2027-11-02",
+   "nome": "Dia de Finados",
+   "tipo": "feriado"
+  },
+  {
+   "data": "2027-11-15",
+   "nome": "Proclamação da República",
+   "tipo": "feriado"
+  },
+  {
+   "data": "2027-11-20",
+   "nome": "Dia Nacional de Zumbi e da Consciência Negra",
+   "tipo": "feriado"
+  },
+  {
+   "data": "2027-12-25",
+   "nome": "Natal",
+   "tipo": "feriado"
+  },
+  {
+   "data": "2027-12-31",
+   "nome": "Após o meio-dia, Véspera de Ano Novo",
+   "tipo": "aberta"
+  },
+  {
+   "data": "2028-01-01",
+   "nome": "Ano Novo",
+   "tipo": "feriado"
+  }
+ ]
+}

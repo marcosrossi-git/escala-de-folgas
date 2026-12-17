@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escala de Folgas</title>
+<meta name="description" content="Monte a escala de folgas (5x2 e outras) da sua loja ou pequena empresa, direto no navegador, no computador ou no celular. Grátis e de código aberto.">
+<meta name="theme-color" content="#1f2937">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Escala">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div class="app">
+  <div class="topo">
+    <h1>Escala de Folgas</h1>
+    <div class="abas" id="abas"></div>
+    <div id="empresas"></div>
+  </div>
+  <main id="conteudo"><p style="padding:20px">Carregando…</p></main>
+  <footer class="rodape">Escala de Folgas · código aberto (MIT) · <a href="https://github.com/marcosrossi-git/escala-de-folgas">GitHub</a> · Os dados ficam só neste aparelho. Não é orientação jurídica: confira as regras com sua contabilidade.</footer>
+</div>
+<div id="impressao"></div>
+<div id="modal"></div>
+<div id="dialogo"></div>
+<div id="toast"></div>
+<noscript>Este programa precisa de JavaScript ligado.</noscript>
+<script src="motor.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
