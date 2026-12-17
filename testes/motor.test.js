@@ -128,3 +128,62 @@ test("datas: add e wd funcionam na virada de ano", () => {
   assert.equal(add("2026-12-31", 1), "2027-01-01");
   assert.equal(wd("2027-01-04"), 0);
 });
+
+// ---------- versão 2 ----------
+const quatro = (extra = {}) => ["a", "b", "c", "d"].map((id, i) => ({ id, nome: id.toUpperCase(), horas: 8, seq: i, ...(extra[id] || {}) }));
+
+test("v2 #1: mínimo diferente por dia da semana", () => {
+  // sábado precisa de 3, os outros dias de 2
+  const R = gerarEscala(lojaBase({ loja: { minimoDia: [null, null, null, null, null, 3, null] }, funcs: quatro() }));
+  assert.deepEqual(R.avisos, []);
+  for (const [d, x] of Object.entries(R.dias)) if (x.loja === "Aberta") assert.ok(x.n >= (wd(d) === 5 ? 3 : 2), d);
+});
+
+test("v2 #1: sem minimoDia vale o mínimo geral (backups antigos)", () => {
+  const a = gerarEscala(lojaBase()), b = gerarEscala(lojaBase({ loja: { minimoDia: ["", "", "", "", "", "", ""] } }));
+  assert.deepEqual(a.dias, b.dias);
+});
+
+test("v2 #2: duas pessoas por vez no rodízio de sábado", () => {
+  const R = gerarEscala(lojaBase({ loja: { rodizioQtd: 2 }, funcs: quatro() }));
+  assert.deepEqual(R.avisos, []);
+  const rod = R.semanas.slice(1, 5).map(s => s.rodizio);
+  assert.deepEqual(rod, [["c", "d"], ["a", "b"], ["c", "d"], ["a", "b"]]);
+});
+
+test("v2 #3: dias de trabalho por pessoa (meio período 4 dias)", () => {
+  const R = gerarEscala(lojaBase({ funcs: quatro({ d: { diasTrabalho: 4 } }) }));
+  assert.deepEqual(R.avisos, []);
+  for (const s of R.semanas.slice(1, -1)) {
+    assert.ok(s.trab.d <= 4, s.seg);
+    assert.ok(s.trab.a <= 5, s.seg);
+  }
+  const s = R.semanas.find(x => x.seg === "2027-03-01");
+  assert.equal(s.folga.d.length, 2);
+  assert.equal(s.folga.a.length, 1);
+});
+
+test("v2 #4: pessoa que não pode folgar em certos dias", () => {
+  const R = gerarEscala(lojaBase({ funcs: quatro({ b: { naoFolga: [true, false, false, false, false, true, false] } }) }));
+  assert.deepEqual(R.avisos, []);
+  const fb = folgasDe(R, "b");
+  assert.ok(fb.length > 40);
+  assert.ok(fb.every(d => wd(d) !== 0 && wd(d) !== 5), "B nunca folga segunda nem sábado");
+  assert.ok(R.semanas.every(s => !s.rodizio.includes("b")));
+});
+
+test("v2 #5: loja aberta aos domingos, cada pessoa folga 1 domingo a cada 3", () => {
+  const R = gerarEscala(lojaBase({
+    loja: { abre: [true, true, true, true, true, true, true], rodizio: 5, domingoCada: 3 },
+    funcs: quatro(),
+  }));
+  assert.deepEqual(R.avisos, []);
+  const doms = Object.keys(R.dias).filter(d => wd(d) === 6).sort();
+  for (const id of ["a", "b", "c", "d"]) {
+    let seguidos = 0;
+    for (const d of doms) {
+      seguidos = R.dias[d].st[id] === "Trabalha" ? seguidos + 1 : 0;
+      assert.ok(seguidos < 3, `${id} trabalhou 3 domingos seguidos até ${d}`);
+    }
+  }
+});

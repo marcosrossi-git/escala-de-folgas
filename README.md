@@ -52,10 +52,12 @@ O resumo está abaixo. A explicação completa, com exemplos, está em **[docs/R
 | Regra | Padrão | Pode mudar? |
 |---|---|---|
 | Dias em que a loja abre | seg a sáb | ✔ |
-| Mínimo de pessoas por dia | 2 | ✔ |
-| Dias de trabalho por semana | 5 (5x2) | ✔ |
+| Mínimo de pessoas por dia | 2 | ✔ (também um mínimo diferente por dia) |
+| Dias de trabalho por semana | 5 (5x2) | ✔ (também por pessoa, ex.: meio período) |
 | Limite de horas por semana (só confere) | 44h | ✔ |
-| Dia de folga em rodízio, 1 pessoa por vez | sábado | ✔ (ou nenhum) |
+| Dia de folga em rodízio | sábado, 1 pessoa por vez | ✔ (outro dia, mais pessoas por vez ou nenhum) |
+| Folga no domingo a cada N semanas (loja que abre domingo) | desligado | ✔ (também por pessoa) |
+| Dias em que uma pessoa não pode folgar | nenhum | ✔ (por pessoa) |
 | Dias em que a folga da semana pode cair | todos os abertos | ✔ (ex.: só ter e qua) |
 | Feriado conta como folga extra | sim | ✔ |
 | Feriado no dia de folga vale como a folga | não | ✔ |

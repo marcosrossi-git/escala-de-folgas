@@ -1,6 +1,6 @@
 // Escala de Folgas — service worker: deixa o programa funcionar sem internet.
 // Ao mudar qualquer arquivo do programa, aumente a VERSAO para os aparelhos baixarem a nova.
-const VERSAO = "v1.0.0";
+const VERSAO = "v2.0.0";
 const ARQUIVOS = ["./", "index.html", "estilo.css", "motor.js", "app.js", "manifest.webmanifest",
   "icones/icone.svg", "icones/icone-180.png", "icones/icone-192.png", "icones/icone-512.png"];
 

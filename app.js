@@ -161,7 +161,7 @@ function paginaMes(ano, mes, tela) {
   </header>${nota}
   <table class="cal"><thead><tr>${DIAS_SEM.map(s => `<th>${s.slice(0, 3)}</th>`).join("")}</tr></thead><tbody>${linhas.join("")}</tbody></table>
   <footer>
-    <span><b>Regra:</b> a loja nunca fica com menos de ${S.loja.minimo} ${S.loja.minimo == 1 ? "pessoa" : "pessoas"}.${rd >= 0 ? ` A folga de ${DIAS_SEM[rd].toLowerCase()} é em rodízio.` : ""}${S.loja.diasFolga && S.loja.diasFolga.some((v, i) => !v && S.loja.abre[i]) ? ` Folgas ${S.loja.diasFolga.map((v, i) => v && S.loja.abre[i] ? DIAS_SEM[i].toLowerCase() : "").filter(Boolean).join(" / ")}, em revezamento.` : ""} Trocas de folga só combinadas com a gerência.</span>
+    <span><b>Regra:</b> a loja nunca fica com menos de ${S.loja.minimo} ${S.loja.minimo == 1 ? "pessoa" : "pessoas"}${(S.loja.minimoDia || []).map((v, i) => v !== null && v !== undefined && v !== "" && +v !== +S.loja.minimo && S.loja.abre[i] ? `${DIAS_SEM[i].toLowerCase()}: ${v}` : "").filter(Boolean).map((x, i, a) => (i ? "" : " (") + x + (i === a.length - 1 ? ")" : "")).join(", ")}.${rd >= 0 ? ` A folga de ${DIAS_SEM[rd].toLowerCase()} é em rodízio.` : ""}${S.loja.diasFolga && S.loja.diasFolga.some((v, i) => !v && S.loja.abre[i]) ? ` Folgas ${S.loja.diasFolga.map((v, i) => v && S.loja.abre[i] ? DIAS_SEM[i].toLowerCase() : "").filter(Boolean).join(" / ")}, em revezamento.` : ""} Trocas de folga só combinadas com a gerência.</span>
     <span class="key"><em class="k1">Folga</em><em class="k2">Férias / falta</em><em class="k3">Feriado / loja fechada</em></span>
   </footer>
 </section>`;
@@ -243,13 +243,13 @@ function telaEscala() {
   const opt = sel => meses.map(([a, b]) => { const v = `${a}-${String(b).padStart(2, "0")}`; return `<option value="${v}" ${v === sel ? "selected" : ""}>${NOMES_MES[b - 1]} ${a}</option>`; }).join("");
   const av = R.avisos.length
     ? `<div class="aviso-erro"><b>⚠ ${R.avisos.length} problema(s) na escala:</b><ul>${R.avisos.slice(0, 30).map(a => `<li>${esc(a)}</li>`).join("")}</ul>${R.avisos.length > 30 ? "…" : ""}</div>`
-    : `<div class="aviso-ok">✔ Escala conferida: todo dia aberto tem pelo menos ${S.loja.minimo} ${S.loja.minimo == 1 ? "pessoa" : "pessoas"}, ninguém passa de ${S.loja.diasTrabalho} dias por semana${S.loja.limiteHoras ? ` nem de ${S.loja.limiteHoras}h` : ""}.</div>`;
+    : `<div class="aviso-ok">✔ Escala conferida: todo dia aberto tem ${(S.loja.minimoDia || []).some(v => v !== null && v !== "") ? "o mínimo de pessoas de cada dia" : `pelo menos ${S.loja.minimo} ${S.loja.minimo == 1 ? "pessoa" : "pessoas"}`}, ninguém passa ${S.funcs.some(f => f.diasTrabalho) ? "dos seus dias de trabalho por semana" : `de ${S.loja.diasTrabalho} dias por semana`}${S.loja.limiteHoras ? ` nem de ${S.loja.limiteHoras}h` : ""}.</div>`;
   const mesStr = `${y}-${String(m).padStart(2, "0")}`;
   const info = (R.avisosInfo || []).length ? `<div style="margin-top:10px;background:#fffbeb;color:#92400e;border-radius:8px;padding:10px 14px"><b>Observações da escala (${R.avisosInfo.length}):</b><ul style="margin:6px 0 0;padding-left:20px">${R.avisosInfo.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>` : "";
   const semanasMes = R.semanas.filter(s => s.seg.slice(0, 7) === mesStr || s.fim.slice(0, 7) === mesStr);
   const rd = +S.loja.rodizio;
   const tabSem = `<table class="lista"><tr><th>Semana</th>${rd >= 0 ? `<th>Folga no ${DS[rd]}</th>` : ""}${S.funcs.map(f => `<th><span class="bola" style="background:${f.cor}"></span>${esc(f.nome)}</th>`).join("")}</tr>
-    ${semanasMes.map(s => `<tr><td>${br(s.seg)} a ${br(s.fim)}</td>${rd >= 0 ? `<td>${s.quem ? esc(funcPorId(s.quem).nome) : "—"}</td>` : ""}
+    ${semanasMes.map(s => `<tr><td>${br(s.seg)} a ${br(s.fim)}</td>${rd >= 0 ? `<td>${(s.rodizio || (s.quem ? [s.quem] : [])).map(id => esc(funcPorId(id).nome)).join(", ") || "—"}</td>` : ""}
       ${S.funcs.map(f => `<td>${s.folga[f.id].length ? s.folga[f.id].map(d => DS[wd(d)] + " " + br(d)).join(", ") : "—"} <span style="color:#9ca3af">· ${s.trab[f.id]} dias / ${s.trab[f.id] * (+f.horas || 0)}h</span></td>`).join("")}</tr>`).join("")}</table>`;
   const tabStats = `<table class="lista"><tr><th>Colaborador(a)</th><th>Horário</th>${rd >= 0 ? `<th>Folgas no ${DS[rd]}</th><th>Super folgas (${DS[rd]} + próximo dia)</th>` : ""}<th>Folgas em dia aberto</th><th>Dias trabalhados</th></tr>
     ${S.funcs.map(f => { const s = R.stats[f.id] || {}; return `<tr><td><span class="bola" style="background:${f.cor}"></span><b>${esc(f.nome)}</b></td><td>${esc(f.horario || "")}</td>${rd >= 0 ? `<td>${s.rodizio}</td><td>${s.superFolga}${s.superDatas && s.superDatas.length ? ` <span style="color:#9ca3af">(${s.superDatas.map(br).join(", ")})</span>` : ""}</td>` : ""}<td>${s.folgas}</td><td>${s.trab}</td></tr>`; }).join("")}</table>`;
@@ -330,9 +330,9 @@ function setDiaLoja(d, tipo, nome) {
 function telaFuncs() {
   const seqOpts = v => [0, 1, 2, 3, 4, 5, 6].filter(w => S.loja.abre[w] && w !== +S.loja.rodizio && (!S.loja.diasFolga || S.loja.diasFolga[w])).map(w => `<option value="${w}" ${+v === w ? "selected" : ""}>${DIAS_SEM[w]}</option>`).join("");
   return `<div class="card"><h2>Equipe</h2>
-  <p class="ajuda">A ordem da lista é a ordem do rodízio de ${+S.loja.rodizio >= 0 ? DIAS_SEM[+S.loja.rodizio].toLowerCase() : "folga"} (use ▲▼). "Sequência começa em" é o dia da 1ª folga da semana; depois ela avança um dia por semana. Admissão e desligamento são opcionais: fora dessas datas a pessoa não entra na escala.</p>
+  <p class="ajuda">A ordem da lista é a ordem do rodízio de ${+S.loja.rodizio >= 0 ? DIAS_SEM[+S.loja.rodizio].toLowerCase() : "folga"} (use ▲▼). "Sequência começa em" é o dia da 1ª folga da semana; depois ela avança um dia por semana. Admissão e desligamento são opcionais: fora dessas datas a pessoa não entra na escala. Em "Regras próprias" dá para mudar os dias de trabalho, os dias em que a pessoa não pode folgar e a folga de domingo só para ela.</p>
   ${S.funcs.length ? "" : '<p class="aviso-erro">Nenhum colaborador cadastrado ainda. Adicione abaixo.</p>'}
-  <table class="lista"><tr><th>Ordem</th><th>Nome</th><th>Cor</th><th>Horas/dia</th><th>Horário (texto)</th><th>Sequência começa em</th><th>Admissão</th><th>Desligamento</th><th></th></tr>
+  <table class="lista"><tr><th>Ordem</th><th>Nome</th><th>Cor</th><th>Horas/dia</th><th>Horário (texto)</th><th>Sequência começa em</th><th>Admissão</th><th>Desligamento</th><th>Regras próprias</th><th></th></tr>
   ${S.funcs.map((f, i) => `<tr>
     <td><button class="btn claro mini" onclick="moverFunc(${i},-1)">▲</button> <button class="btn claro mini" onclick="moverFunc(${i},1)">▼</button></td>
     <td><input type="text" value="${esc(f.nome)}" onchange="setFunc('${f.id}','nome',this.value)"></td>
@@ -342,7 +342,8 @@ function telaFuncs() {
     <td><select onchange="setFunc('${f.id}','seq',+this.value)">${seqOpts(f.seq)}</select></td>
     <td><input type="date" value="${f.admissao || ""}" onchange="setFunc('${f.id}','admissao',this.value)"></td>
     <td><input type="date" value="${f.desligamento || ""}" onchange="setFunc('${f.id}','desligamento',this.value)"></td>
-    <td><button class="btn claro mini" onclick="exportarIcsFunc('${f.id}')">📅 Folgas no calendário</button> <button class="btn perigo mini" onclick="removerFunc('${f.id}')">Excluir</button></td></tr>`).join("")}
+    <td>${regrasFunc(f)}</td>
+    <td><button class="btn claro mini" onclick="exportarIcsFunc('${f.id}')" title="Baixar as folgas para o calendário do celular">📅 Calendário</button> <button class="btn perigo mini" onclick="removerFunc('${f.id}')">Excluir</button></td></tr>`).join("")}
   </table>
   <div class="linha" style="margin-top:12px"><input type="text" id="novoNome" placeholder="Nome do novo colaborador"> admissão <input type="date" id="novoAdm">
     <button class="btn" onclick="novaFunc()">+ Adicionar</button></div></div>`;
@@ -359,6 +360,21 @@ function exportarIcsFunc(id) {
   aviso(`${datas.length} folgas de ${f.nome} exportadas. Abra o arquivo no celular para adicionar ao calendário.`);
 }
 function setFunc(id, k, v) { funcPorId(id)[k] = v; salvar(); }
+// regras que valem só para uma pessoa (versão 2). Vazio = segue a regra da empresa.
+const regrasAbertas = new Set();
+function regrasFunc(f) {
+  const L = S.loja, nf = f.naoFolga || [];
+  const resumo = [f.diasTrabalho ? `${f.diasTrabalho} dias/sem.` : "", nf.some(Boolean) ? `não folga ${DIAS_SEM.filter((s, i) => nf[i]).map(s => s.slice(0, 3).toLowerCase()).join("/")}` : "",
+    L.abre[6] && f.domingoCada !== undefined && f.domingoCada !== "" ? `domingo a cada ${f.domingoCada || "—"}` : ""].filter(Boolean).join(" · ");
+  return `<details ${regrasAbertas.has(f.id) ? "open" : ""} ontoggle="this.open?regrasAbertas.add('${f.id}'):regrasAbertas.delete('${f.id}')"><summary>${resumo ? esc(resumo) : "padrão da empresa"}</summary>
+    <div class="regras-func">
+      <label>Dias de trabalho por semana <input type="number" min="1" max="7" placeholder="${L.diasTrabalho}" value="${f.diasTrabalho || ""}" onchange="setFunc('${f.id}','diasTrabalho',this.value===''?'':+this.value)"></label>
+      <div>Não pode folgar em: ${DIAS_SEM.map((s, i) => L.abre[i] ? `<label><input type="checkbox" ${nf[i] ? "checked" : ""} onchange="setNaoFolga('${f.id}',${i},this.checked)"> ${s.slice(0, 3)}</label>` : "").join(" ")}</div>
+      ${L.abre[6] ? `<label>Folga no domingo a cada <input type="number" min="0" max="12" placeholder="${L.domingoCada || "—"}" value="${f.domingoCada ?? ""}" onchange="setFunc('${f.id}','domingoCada',this.value===''?'':+this.value)"> semanas</label>` : ""}
+    </div></details>`;
+}
+function setNaoFolga(id, i, v) { const f = funcPorId(id); f.naoFolga = f.naoFolga || [false, false, false, false, false, false, false]; f.naoFolga[i] = v; salvar(); }
+function setMinimoDia(i, v) { const L = S.loja; L.minimoDia = L.minimoDia || [null, null, null, null, null, null, null]; L.minimoDia[i] = v === "" ? null : +v; salvar(); }
 function moverFunc(i, n) { const j = i + n; if (j < 0 || j >= S.funcs.length) return; [S.funcs[i], S.funcs[j]] = [S.funcs[j], S.funcs[i]]; salvar(); }
 async function removerFunc(id) {
   if (!await perguntar(`Excluir ${funcPorId(id).nome} e todos os lançamentos? (Para quem saiu da loja, prefira preencher o desligamento.)`, "Excluir")) return;
@@ -428,7 +444,11 @@ function telaLoja() {
   <div class="linha">Mínimo de pessoas trabalhando por dia <input type="number" min="1" value="${L.minimo}" onchange="setLoja('minimo',+this.value)">
     &nbsp; Dias de trabalho por semana <input type="number" min="1" max="6" value="${L.diasTrabalho}" onchange="setLoja('diasTrabalho',+this.value)">
     &nbsp; Limite de horas por semana <input type="number" min="0" value="${L.limiteHoras}" onchange="setLoja('limiteHoras',+this.value)"></div>
-  <div class="linha">Dia de folga em rodízio (1 pessoa por vez) <select onchange="setLoja('rodizio',+this.value)"><option value="-1">Nenhum</option>${DIAS_SEM.map((s, i) => `<option value="${i}" ${+L.rodizio === i ? "selected" : ""}>${s}</option>`).join("")}</select></div>
+  <div class="linha">Mínimo diferente em algum dia? ${DIAS_SEM.map((s, i) => L.abre[i] ? `<label>${s.slice(0, 3)} <input type="number" min="0" style="width:60px" placeholder="${L.minimo}" value="${L.minimoDia && L.minimoDia[i] !== null && L.minimoDia[i] !== undefined ? L.minimoDia[i] : ""}" onchange="setMinimoDia(${i},this.value)"></label>` : "").join(" ")}
+    <span style="color:#6b7280;font-size:13px">(em branco = mínimo geral)</span></div>
+  <div class="linha">Dia de folga em rodízio <select onchange="setLoja('rodizio',+this.value)"><option value="-1">Nenhum</option>${DIAS_SEM.map((s, i) => `<option value="${i}" ${+L.rodizio === i ? "selected" : ""}>${s}</option>`).join("")}</select>
+    ${+L.rodizio >= 0 ? `&nbsp; pessoas por vez <input type="number" min="1" max="10" style="width:60px" value="${L.rodizioQtd || 1}" onchange="setLoja('rodizioQtd',+this.value)">` : ""}</div>
+  ${L.abre[6] ? `<div class="linha">Cada pessoa folga 1 domingo a cada <input type="number" min="0" max="12" style="width:60px" value="${L.domingoCada || ""}" placeholder="—" onchange="setLoja('domingoCada',+this.value)"> semanas <span style="color:#6b7280;font-size:13px">(em branco = sem regra de domingo; dá para mudar por pessoa na aba Equipe)</span></div>` : ""}
   <div class="linha">Folgas da semana só nestes dias: ${DIAS_SEM.map((s, i) => L.abre[i] && i !== +L.rodizio ? `<label><input type="checkbox" ${!L.diasFolga || L.diasFolga[i] ? "checked" : ""} onchange="if(!S.loja.diasFolga)S.loja.diasFolga=[true,true,true,true,true,true,true];S.loja.diasFolga[${i}]=this.checked;salvar()"> ${s}</label>` : "").join(" ")}
     <span style="color:#6b7280;font-size:13px">(a folga de cada um vai alternando entre os dias marcados, uma vez por semana)</span></div>
   <div class="linha"><label><input type="checkbox" ${L.feriadoExtra ? "checked" : ""} onchange="setLoja('feriadoExtra',this.checked)"> Feriado conta como folga extra (na semana com feriado a pessoa continua tendo a folga dela)</label></div>
