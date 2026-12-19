@@ -18,34 +18,46 @@ function casa(f, d) {
   if (s === "Folga") { const tr = x.troca && x.troca.includes(f.id); return { t: tr ? "F⇄" : "F", c: "c-folga", txt: tr ? "Folga (troca)" : "Folga" }; }
   if (SIGLAS[s]) return { t: SIGLAS[s], c: "c-aus", txt: s };
   if (s === "Feriado") return { t: "", c: "c-fer", txt: "Feriado: " + (x.nome || "") };
-  if (s === "Fechada") return { t: "", c: "c-fer", txt: x.nome || "Loja fechada" };
-  if (s === "Fechada regular") return { t: "", c: "c-fech", txt: "Loja fechada" };
-  if (s === "Trabalha") return { t: "", c: "", txt: "Trabalha" };
+  if (s === "Fechada") return { t: "", c: "c-fer", txt: x.nome || "Fechado" };
+  if (s === "Fechada regular") return { t: "", c: "c-fech", txt: "Fechado" };
+  if (s === "Trabalha") { const q = turnoPor(x.turno[f.id]); return q ? { t: q.sigla, c: "", q: `q${listaTurnos().indexOf(q) % 4}`, txt: "Trabalha · " + q.nome } : { t: "", c: "", txt: "Trabalha" }; }
   return { t: "", c: "c-fora", txt: "fora da equipe" };
 }
 
 // ======================= TABELA: pessoas × dias =======================
 function tabelaMes(y, m, gente, tela) {
-  const ds = diasDoMes(y, m);
+  const ds = diasDoMes(y, m), limpa = d => `${wd(d) >= 5 ? " fds" : ""}`;
   const cab = ds.map(d => `<th class="${wd(d) >= 5 ? "fds" : ""}${d === hoje() && tela ? " hoje" : ""}" ${tela ? `onclick="abrirDia('${d}')"` : ""}>${+d.slice(8)}<small>${DL[wd(d)]}</small></th>`).join("");
-  const linhas = gente.map(f => {
+  const pessoa = f => {
     let nf = 0;
-    const cs = ds.map(d => { const k = casa(f, d); if (k.c === "c-folga") nf++; return `<td class="${k.c}${wd(d) >= 5 ? " fds" : ""}" ${tela ? `data-d="${d}" title="${esc(f.nome)} · ${DS[wd(d)]} ${br(d)}: ${esc(k.txt)}"` : ""}>${k.t}</td>`; }).join("");
-    return `<tr><th class="nome" ${tela ? `onclick="abrirCartao('${f.id}')" title="Abrir o cartão de ${esc(f.nome)}"` : ""}><i style="background:${f.cor}"></i>${esc(f.nome)}</th>${cs}<td class="tot">${nf}</td></tr>`;
-  }).join("");
-  const total = ds.map(d => { const x = R.dias[d]; return !x || x.loja !== "Aberta" ? "<td></td>" : `<td class="${x.n < x.min ? "pouco" : ""}" ${tela ? `title="${x.n} trabalhando (mínimo ${x.min})"` : ""}>${x.n < x.min ? "⚠" : ""}${x.n}</td>`; }).join("");
-  return `<table class="matriz" ${tela ? `onclick="const c=event.target.closest('td[data-d]');if(c)abrirDia(c.dataset.d)"` : ""}><thead><tr><th class="nome">Nome</th>${cab}<th class="tot">Folgas</th></tr></thead>
-    <tbody>${linhas}</tbody><tfoot><tr><th class="nome">Trabalhando</th>${total}<td></td></tr></tfoot></table>`;
+    const cs = ds.map(d => { const k = casa(f, d); if (k.c === "c-folga") nf++; return `<td class="${k.c || k.q || ""}${limpa(d)}" ${tela ? `data-d="${d}" title="${esc(f.nome)} · ${DS[wd(d)]} ${br(d)}: ${esc(k.txt)}"` : ""}>${esc(k.t)}</td>`; }).join("");
+    return `<tr><th class="nome" ${tela ? `onclick="abrirCartao('${f.id}')" title="${esc(f.nome)}${f.cargo ? " · " + esc(f.cargo) : ""}. Abrir o cartão"` : ""}><i style="background:${f.cor}"></i>${esc(f.nome)}${f.cargo ? `<small>${esc(f.cargo)}</small>` : ""}</th>${cs}<td class="tot">${nf}</td></tr>`;
+  };
+  // linha com quantas pessoas trabalham em cada dia. "dias" traz o mínimo; sem ele (filtro por cargo ou nome), só conta quem aparece
+  const conta = (nome, dias, cls, quem) => `<tr class="${cls}"><th class="nome">${esc(nome)}</th>${ds.map(d => {
+    const x = (dias || R.dias)[d]; if (!x || x.loja !== "Aberta") return "<td></td>";
+    const n = dias ? x.n : quem.filter(f => x.st[f.id] === "Trabalha").length, falta = dias ? [...(x.n < x.min ? [`mínimo ${x.min}`] : []), ...x.faltam.map(q => `${q.setor ? q.setor + ": " : ""}${q.nome} com ${q.n} de ${q.min}`)] : [];
+    return `<td class="${falta.length ? "pouco" : ""}" ${tela ? `data-d="${d}" title="${n} trabalhando${falta.length ? ". Falta: " + esc(falta.join("; ")) : ""}"` : ""}>${falta.length ? "⚠" : ""}${n}</td>`; }).join("")}<td></td></tr>`;
+  const inteiro = !(filtro.cargo || filtro.turno || filtro.busca);
+  let corpo, pe = "";
+  if (temSetores()) {
+    corpo = R.setores.map(s => { const l = gente.filter(f => s.gente.includes(f.id)); return l.length ? conta(s.nome, inteiro ? s.dias : null, "grupo", l) + l.map(pessoa).join("") : ""; }).join("");
+    if (tela && !setorVisto()) pe = conta("Total", inteiro ? R.dias : null, "", gente);
+  } else { corpo = gente.map(pessoa).join(""); pe = conta("Trabalhando", inteiro ? R.dias : null, "", gente); }
+  return `<table class="matriz" ${tela ? `onclick="const c=event.target.closest('td[data-d]');if(c)abrirDia(c.dataset.d)"` : ""}><thead><tr><th class="nome">Nome</th>${cab}<th class="tot">Folgas</th></tr></thead><tbody>${corpo}</tbody>${pe ? `<tfoot>${pe}</tfoot>` : ""}</table>`;
 }
-const legendaTabela = () => `<div class="leg-matriz"><span><b class="c-folga">F</b> Folga</span><span><b class="c-aus">FE</b> Férias</span><span><b class="c-aus">LI</b> Licença</span><span><b class="c-aus">FA</b> Falta</span><span><b class="c-fer">&nbsp;</b> Feriado ou loja fechada</span><span><b>&nbsp;</b> Trabalha</span></div>`;
+const legendaTabela = () => `<div class="leg-matriz"><span><b class="c-folga">F</b> Folga</span>${listaTurnos().map((q, i) => `<span><b class="q${i % 4}">${esc(q.sigla)}</b> ${esc(q.nome)}${q.ini ? ` (${q.ini}–${q.fim})` : ""}</span>`).join("")}<span><b class="c-aus">FE</b> Férias</span><span><b class="c-aus">LI</b> Licença</span><span><b class="c-aus">FA</b> Falta</span><span><b class="c-fer">&nbsp;</b> Feriado ou fechado</span>${listaTurnos().length ? "" : "<span><b>&nbsp;</b> Trabalha</span>"}</div>`;
 
 // folhas A4 deitadas, com no máximo POR_FOLHA pessoas em cada uma
 const POR_FOLHA = 26;
-function paginasTabela(y, m, gente, titulo = S.loja.nome) {
-  const ativos = gente.filter(f => ativaNoMes(f, y, m)), folhas = [];
-  const n = Math.max(1, Math.ceil(ativos.length / POR_FOLHA)), por = Math.ceil(ativos.length / n);
-  for (let i = 0; i < n; i++) folhas.push(`<section class="pagina pg-tabela"><header><div><div class="sub">Escala de folgas · ${esc(titulo)}</div><h3>${NOMES_MES[m - 1]} <span>${y}</span></h3></div>${n > 1 ? `<div class="sub">Folha ${i + 1} de ${n}</div>` : ""}</header>
-    ${tabelaMes(y, m, ativos.slice(i * por, (i + 1) * por), false)}<footer>${legendaTabela()}</footer></section>`);
+function paginasTabela(y, m, gente) {
+  const folhas = [], partes = temSetores() ? R.setores.map(s => [s.nome, gente.filter(f => s.gente.includes(f.id) && ativaNoMes(f, y, m))]) : [["", gente.filter(f => ativaNoMes(f, y, m))]];
+  for (const [setor, l] of partes) {                       // cada setor começa numa folha nova, para o mural dele
+    if (!l.length) continue;
+    const n = Math.ceil(l.length / POR_FOLHA), por = Math.ceil(l.length / n);
+    for (let i = 0; i < n; i++) folhas.push(`<section class="pagina pg-tabela"><header><div><div class="sub">Escala de folgas · ${esc(S.loja.nome)}${setor ? " · " + esc(setor) : ""}</div><h3>${NOMES_MES[m - 1]} <span>${y}</span></h3></div>${n > 1 ? `<div class="sub">Folha ${i + 1} de ${n}</div>` : ""}</header>
+      ${tabelaMes(y, m, l.slice(i * por, (i + 1) * por), false)}<footer>${legendaTabela()}</footer></section>`);
+  }
   return folhas.join("");
 }
 
@@ -73,7 +85,7 @@ function desenharCartao(cv, f, y, m) {
   const cabe = (txt, larg) => { txt = String(txt); if (g.measureText(txt).width <= larg) return txt; while (txt.length > 1 && g.measureText(txt + "…").width > larg) txt = txt.slice(0, -1); return txt + "…"; };
   g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
   g.fillStyle = f.cor; g.fillRect(0, 0, W, 16);
-  g.fillStyle = "#6b7280"; fonte(30, 600); g.fillText(cabe(S.loja.nome, W - 2 * M), M, 76);
+  g.fillStyle = "#6b7280"; fonte(30, 600); g.fillText(cabe([S.loja.nome, (setorDe(f) || {}).nome, f.cargo].filter(Boolean).join(" · "), W - 2 * M), M, 76);
   g.fillStyle = "#1f2937"; fonte(66, 800); g.fillText(cabe(f.nome, W - 2 * M), M, 150);
   fonte(38, 400); g.fillStyle = "#374151"; g.fillText(cabe(`${NOMES_MES[m - 1]} de ${y}${f.horario ? " · " + f.horario : ""}`, W - 2 * M), M, 208);
   g.textAlign = "center"; fonte(28, 700); g.fillStyle = "#6b7280";
@@ -109,7 +121,7 @@ function enviarCartao() {
 }
 function textoPessoa(id, y, m) {
   const f = funcPorId(id), porTipo = {};
-  for (const d of diasDoMes(y, m)) { const k = casa(f, d); if (k.c === "c-folga" || k.c === "c-aus") (porTipo[k.txt] = porTipo[k.txt] || []).push(d); }
+  for (const d of diasDoMes(y, m)) { const k = casa(f, d); if (k.c === "c-folga" || k.c === "c-aus" || k.q) (porTipo[k.txt] = porTipo[k.txt] || []).push(d); }
   // dias seguidos viram um intervalo: "11/01 a 30/01"
   const juntar = ds => { const r = []; for (const d of ds) { const u = r[r.length - 1]; if (u && add(u[1], 1) === d) u[1] = d; else r.push([d, d]); } return r.map(([a, b]) => a === b ? `${DS[wd(a)]} ${br(a)}` : add(a, 1) === b ? `${DS[wd(a)]} ${br(a)}, ${DS[wd(b)]} ${br(b)}` : `${br(a)} a ${br(b)}`).join(", "); };
   return [`*${f.nome} · ${NOMES_MES[m - 1]} ${y}*`, S.loja.nome, "", ...Object.entries(porTipo).map(([t, ds]) => `${t}: ${juntar(ds)}`), ...(Object.keys(porTipo).length ? [] : ["Sem folgas neste mês."])].join("\n");

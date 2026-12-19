@@ -2,6 +2,14 @@
 
 Este documento explica, passo a passo, o que o motor (`motor.js`) faz. Se a escala sair diferente do que você esperava, a explicação provavelmente está aqui.
 
+## Setores
+
+Uma empresa pode ter vários setores. **Cada setor é calculado sozinho**, com a sua equipe e as suas regras. Uma regra que o setor não mudou vale a da empresa, menos o mínimo por cargo e turno, que é sempre de cada setor. Quem não está em nenhum setor aparece em "Sem setor" e segue as regras da empresa.
+
+Sem setores, a empresa toda funciona como um setor só.
+
+Cada setor usa um de três métodos: **em sequência** (passos 1 a 4), **equilibrada** (4b) ou **ciclo contínuo** (4c).
+
 ## Visão geral
 
 A escala é montada **semana a semana**, de segunda a domingo. Em cada semana o motor faz cinco coisas, nesta ordem:
@@ -92,19 +100,46 @@ Ele testa, para cada pessoa, todas as combinações de dias da semana e fica com
 4. cumprir a **folga de domingo**;
 5. preferências: dias em que a pessoa não pode folgar, espalhar as folgas, dividir os fins de semana por igual e juntar as folgas.
 
-**Automático** usa a sequência, menos em loja **aberta 7 dias com 6 dias de trabalho**. Nesse caso, avançar a folga um dia por semana daria sempre 7 dias seguidos de trabalho.
+**Automático** usa a sequência, menos em dois casos, em que usa a equilibrada: quando há **mínimo por cargo ou turno** e quando a loja **abre 7 dias com 6 dias de trabalho**. Nesse último, avançar a folga um dia por semana daria sempre 7 dias seguidos de trabalho.
+
+Quem volta de férias no meio da semana recebe folga **proporcional** aos dias que faltam.
 
 **Folgas extras no 6x1:** com domingo de folga a cada 3 semanas, uma folga por semana não basta. Entre a folga da semana anterior e o domingo haveria 7 ou mais dias de trabalho. O programa inclui uma folga a mais nessa semana e mostra o total em "Observações da escala".
 
+## 4c. Ciclo contínuo
+
+Para quem não segue a semana: 12x36, 5x1, 6x2, revezamento de turnos. O ciclo é uma lista de dias que se repete, sem parar:
+
+| Escala | Ciclo |
+|---|---|
+| 12x36 | T F |
+| 5x1 | T T T T T F |
+| 6x2 com três turnos | M M T T N N F F |
+
+- **T** é trabalho no turno da pessoa, **F** é folga, e a sigla de um turno (M, T, N...) fixa o turno daquele dia.
+- Cada pessoa começa num **dia diferente do ciclo**, para sempre haver gente. O programa espalha as pessoas de um mesmo cargo e turno, e dá para mudar na ficha ("Começa no dia do ciclo").
+- O ciclo não leva em conta o mínimo na hora de montar. Se faltar gente, o programa avisa, e a solução é mudar o ciclo, o dia de início de alguém ou a equipe.
+- O limite de horas confere a **média** por semana, porque numa 12x36 uma semana tem 36 horas e a outra 48.
+- Marque **"Funciona também nos feriados"** se o setor não para.
+
+## 4d. Cargos e turnos
+
+- **Mínimo por cargo e turno:** linhas como "Caixa, manhã, 2 pessoas", com um número diferente por dia da semana, se precisar. Nos métodos em sequência e equilibrado, a folga não cai num dia em que deixaria o cargo ou o turno sem gente.
+- **Rodízio de turnos:** com "mudam de turno a cada 2 semanas", todos passam para o turno seguinte da lista, sempre numa segunda-feira. Quem tem "turno fixo" na ficha não muda.
+- **Descanso de 11 horas:** se os turnos têm horário, o programa confere o tempo entre o fim de um dia e o começo do outro.
+
 ## 5. Trocas e conferência
 
-**Troca de folga:** duas pessoas trocam os dias de folga **naquela semana**. As semanas seguintes não mudam.
+**Troca de folga:** duas pessoas do mesmo setor trocam os dias de folga **naquela semana**. As semanas seguintes não mudam.
 
 Depois de tudo, o programa confere e avisa em vermelho quando:
 - algum dia aberto tem **menos pessoas que o mínimo**;
 - alguém trabalha **mais dias** do que o permitido na semana;
 - alguém passa do **limite de horas** (dias trabalhados × horas por dia);
 - alguém trabalha **7 dias seguidos**;
+- falta gente em algum **cargo ou turno**;
+- alguém tem menos de **11 horas de descanso** entre dois turnos;
+- uma regra pede mais gente do que existe na equipe;
 - uma troca não é possível (por exemplo, quando a pessoa estaria de férias no dia).
 
 ## Tipos de lançamento
@@ -115,6 +150,7 @@ Depois de tudo, o programa confere e avisa em vermelho quando:
 | **Licença / atestado** | Não | Só se voltar no meio da semana |
 | **Falta** | Não | **Sim**, em outro dia |
 | **Folga combinada** | Não | Essa é a folga da semana |
+| **Trabalho combinado** | Sim | Sim, em outro dia. No ciclo contínuo, é um dia de trabalho a mais |
 
 ## Super folga
 
@@ -144,19 +180,32 @@ O backup (`.json`) tem todas as empresas:
         "diasFolga": [true, true, true, true, true, true, true], // opcional
         "feriadoExtra": true,
         "feriadoNaFolga": false,   // opcional
-        "limiteHoras": 44
+        "limiteHoras": 44,
+        "metodo": "auto",          // opcional: auto | sequencia | equilibrada | ciclo
+        "ciclo": ["T", "F"],       // opcional: "T", "F" ou o id de um turno
+        "abreFeriado": false,      // opcional
+        "turnoSemanas": 0,         // opcional: rodízio de turnos a cada N semanas
+        "turnos": [{ "id": "m", "nome": "Manhã", "sigla": "M", "ini": "06:00", "fim": "14:00" }],  // opcional
+        "minimos": [{ "cargo": "Caixa", "turno": "m", "qtd": 2, "dia": [null, null, null, null, null, 3, null] }]  // opcional
       },
+      "setores": [                 // opcional. "regras" aceita os mesmos campos de "loja"
+        { "id": "s1", "nome": "Vendas", "regras": { "minimo": 3 } }
+      ],
       "funcs": [
         { "id": "f1", "nome": "Ana", "cor": "#0F7B6C", "horas": 8, "horario": "08h–18h",
           "seq": 0,                // dia em que começa a sequência (0=seg)
           "diasTrabalho": "",      // opcional: dias por semana só desta pessoa ("" = o da empresa)
           "naoFolga": [false, false, false, false, false, true, false], // opcional: dias em que não pode folgar
           "domingoCada": "",       // opcional: só desta pessoa ("" = o da empresa, 0 = sem regra)
+          "setor": "s1", "cargo": "Caixa", "turno": "m",   // opcionais
+          "fase": 0,               // opcional: em que dia do ciclo começa (0 = primeiro)
+          "vezDomingo": 0,         // opcional: ponto no rodízio de domingos
+          "turnoFixo": false,      // opcional: fica fora do rodízio de turnos
           "admissao": "", "desligamento": "" }
       ],
       "excecoes": [
         { "id": "e1", "func": "f1", "tipo": "ferias", "de": "2027-03-01", "ate": "2027-03-15", "obs": "" }
-        // tipo: ferias | licenca | falta | folga
+        // tipo: ferias | licenca | falta | folga | trabalho
       ],
       "trocas": [
         { "id": "t1", "semana": "2027-01-11", "a": "f1", "b": "f2", "obs": "" }  // semana = segunda-feira

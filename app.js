@@ -33,21 +33,27 @@ let mesAtual;
 let visao = "";
 try { visao = localStorage.getItem("escala-visao") || ""; } catch (e) { }
 const visaoAtual = () => visao || (S.funcs.length > 8 ? "tabela" : "calendario");
+// dados do dia conforme o filtro: o setor escolhido ou a empresa toda
+const setorVisto = () => filtro.setor ? R.setores.find(x => x.id === (filtro.setor === "-" ? "" : filtro.setor)) : null;
+const infoDia = d => (setorVisto() || R).dias[d];
 function setVisao(v) { visao = v; try { localStorage.setItem("escala-visao", v); } catch (e) { } desenhar(); }
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = p => p + Math.random().toString(36).slice(2, 9);
 const funcPorId = id => S.funcs.find(f => f.id === id);
 const NOMES_MES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
-const TIPOS = { ferias: "Férias", licenca: "Licença / atestado", falta: "Falta", folga: "Folga combinada" };
-const TIPOS_DIA = { feriado: "Feriado: loja fecha", fechada: "Loja fechada (conta como folga)", aberta: "Loja abre (só anotação)" };
+const TIPOS = { ferias: "Férias", licenca: "Licença / atestado", falta: "Falta", folga: "Folga combinada", trabalho: "Trabalho combinado" };
+const TIPOS_DIA = { feriado: "Feriado: fecha", fechada: "Fechado (conta como folga)", aberta: "Abre (só anotação)" };
 
 function salvar() {
   BD.empresas[BD.atual] = S;
+  calcular();
   try { localStorage.setItem(CHAVE, JSON.stringify(BD)); guardaOk = true; } catch (e) { guardaOk = false; }
-  R = gerarEscala(S); desenhar();
+  desenhar();
 }
-function trocarEmpresa(id) { BD.atual = id; S = BD.empresas[id]; mesAtual = mesInicial(); salvar(); }
+const cacheMotor = new Map();   // só recalcula o setor que mudou
+function calcular() { fixarPosicoes(); R = gerarEscala(S, cacheMotor); }
+function trocarEmpresa(id) { BD.atual = id; S = BD.empresas[id]; limparFiltro(); marcados.clear(); alvoRegras = ""; mesAtual = mesInicial(); salvar(); }
 async function novaEmpresa() {
   const nome = await pedirTexto("Nome da nova empresa:", "Criar");
   if (!nome) return;
@@ -62,9 +68,9 @@ async function excluirEmpresa() {
   if (!await perguntar(`Excluir a empresa "${S.loja.nome}" com toda a equipe e lançamentos? Não dá para desfazer (a não ser por um backup).`, "Excluir")) return;
   delete BD.empresas[BD.atual]; trocarEmpresa(Object.keys(BD.empresas)[0]);
 }
-function carregarExemplo() {
+function carregarExemplo(qual = "loja") {
   const id = uid("emp");
-  BD.empresas[id] = JSON.parse(JSON.stringify(EXEMPLO));
+  BD.empresas[id] = EXEMPLOS[qual].fazer();
   aba = "escala"; trocarEmpresa(id); mesAtual = "2027-01"; desenhar();
   aviso("Exemplo carregado como uma empresa nova. Use o seletor no alto para voltar para a sua.");
 }
@@ -119,57 +125,71 @@ function chip(f, txt, cheio) {
     : `<div class="chip out" style="color:${f.cor};border-color:${f.cor}"><span class="lbl">${txt} </span><b>${esc(f.nome)}</b></div>`;
 }
 
-function celula(d, mes, tela) {
+function celula(d, mes, tela, gente) {
   if (+d.slice(5, 7) !== mes) return '<td class="vazio"></td>';
-  const info = R.dias[d], cls = [], corpo = [];
+  const info = infoDia(d), cls = [], corpo = [], LV = (setorVisto() || { loja: S.loja }).loja;
   const clic = tela ? ` class="__CLS__ clic" onclick="abrirDia('${d}')"` : ` class="__CLS__"`;
   if (!info) {
-    cls.push(S.loja.abre[wd(d)] ? "antes" : "fechado");
-    if (!S.loja.abre[wd(d)]) corpo.push('<div class="tag">Loja fechada</div>');
-    for (const f of S.funcs) {
+    cls.push(LV.abre[wd(d)] ? "antes" : "fechado");
+    if (!LV.abre[wd(d)]) corpo.push('<div class="tag">Fechado</div>');
+    for (const f of gente) {
       const e = S.excecoes.find(e => e.func === f.id && e.de <= d && d <= (e.ate || e.de) && (e.tipo === "ferias" || e.tipo === "licenca"));
-      if (e && S.loja.abre[wd(d)]) corpo.push(chip(f, TIPOS[e.tipo].split(" ")[0] + ":", false));
+      if (e && LV.abre[wd(d)]) corpo.push(chip(f, TIPOS[e.tipo].split(" ")[0] + ":", false));
     }
   } else if (info.loja === "Fechada regular") {
-    cls.push("fechado"); corpo.push('<div class="tag">Loja fechada</div>');
+    cls.push("fechado"); corpo.push('<div class="tag">Fechado</div>');
   } else if (info.loja === "Feriado" || info.loja === "Fechada") {
     cls.push("feriado"); corpo.push(`<div class="tag fer">${esc(info.nome || "Loja fechada")}</div>`);
   } else {
-    for (const f of S.funcs) {
+    const fora = gente.filter(f => ["Folga", "Férias", "Licença", "Falta"].includes(info.st[f.id]));
+    if (fora.length > 7) {                              // muita gente: só os nomes, um ao lado do outro
+      const ff = fora.filter(f => info.st[f.id] === "Folga"), aus = fora.filter(f => info.st[f.id] !== "Folga");
+      if (ff.length) corpo.push(`<div class="muitos"><b>${ff.length} de folga</b> ${ff.map(f => esc(nomeCurto(f.nome))).join(", ")}</div>`);
+      if (aus.length) corpo.push(`<div class="muitos aus"><b>${aus.length} ${aus.length === 1 ? "ausente" : "ausentes"}</b> ${aus.map(f => esc(nomeCurto(f.nome))).join(", ")}</div>`);
+    } else for (const f of fora) {
       const x = info.st[f.id];
       if (x === "Folga") corpo.push(chip(f, info.troca && info.troca.includes(f.id) ? "⇄ Folga (troca):" : "Folga:", true));
       else if (x === "Férias" || x === "Licença" || x === "Falta") corpo.push(chip(f, x + ":", false));
     }
     if (info.nome) corpo.push(`<div class="nota">${esc(info.nome)}</div>`);
-    if (info.n < info.min) { cls.push("falta-gente"); corpo.push(`<div class="alerta">⚠ só ${info.n} na loja</div>`); }
+    if (info.n < info.min) { cls.push("falta-gente"); corpo.push(`<div class="alerta">⚠ só ${info.n} trabalhando</div>`); }
+    else if (info.faltam.length) { cls.push("falta-gente"); corpo.push(`<div class="alerta">⚠ falta ${esc(info.faltam.map(q => q.nome).join("; "))}</div>`); }
   }
   if (d === S.loja.inicio) corpo.unshift('<div class="inicio">Início da escala</div>');
   return `<td${clic.replace("__CLS__", cls.join(" "))}><div class="num">${+d.slice(8)}</div>${corpo.join("")}</td>`;
 }
 
-function paginaMes(ano, mes, tela) {
+const nomeCurto = n => { const p = n.split(" "); return p.length > 1 ? `${p[0]} ${p[p.length - 1][0]}.` : n; };
+function paginaMes(ano, mes, tela, gente = S.funcs) {
+  const L = (setorVisto() || R.setores[0] || { loja: S.loja }).loja, varios = temSetores() && !setorVisto(), nomeSetor = setorVisto() && setorVisto().nome;
   let d = `${ano}-${String(mes).padStart(2, "0")}-01`;
   d = add(d, -wd(d));
   const linhas = [];
   do {
-    linhas.push("<tr>" + [0, 1, 2, 3, 4, 5, 6].map(i => celula(add(d, i), mes, tela)).join("") + "</tr>");
+    linhas.push("<tr>" + [0, 1, 2, 3, 4, 5, 6].map(i => celula(add(d, i), mes, tela, gente)).join("") + "</tr>");
     d = add(d, 7);
   } while (+d.slice(5, 7) === mes && +d.slice(0, 4) === ano);
   let nota = "";
   if (S.loja.inicio.slice(0, 7) === `${ano}-${String(mes).padStart(2, "0")}` && S.loja.inicio.slice(8) !== "01")
     nota = `<p class="nota-mes">A escala começa em <b>${br(S.loja.inicio)}</b>. Antes disso vale a escala anterior.</p>`;
-  const rd = +S.loja.rodizio;
   return `<section class="pagina">
   <header>
-    <div><div class="sub">Escala de folgas · ${esc(S.loja.nome)}</div><h3>${NOMES_MES[mes - 1]} <span>${ano}</span></h3></div>
-    <div class="legenda">${S.funcs.filter(f => ativaNoMes(f, ano, mes)).map(f => `<span><i style="background:${f.cor}"></i>${esc(f.nome)}</span>`).join("")}</div>
+    <div><div class="sub">Escala de folgas · ${esc(S.loja.nome)}${nomeSetor ? " · " + esc(nomeSetor) : ""}</div><h3>${NOMES_MES[mes - 1]} <span>${ano}</span></h3></div>
+    <div class="legenda">${(gente.length > 12 ? [] : gente).filter(f => ativaNoMes(f, ano, mes)).map(f => `<span><i style="background:${f.cor}"></i>${esc(f.nome)}</span>`).join("")}</div>
   </header>${nota}
   <table class="cal"><thead><tr>${DIAS_SEM.map(s => `<th>${s.slice(0, 3)}</th>`).join("")}</tr></thead><tbody>${linhas.join("")}</tbody></table>
   <footer>
-    <span><b>Regra:</b> a loja nunca fica com menos de ${S.loja.minimo} ${S.loja.minimo == 1 ? "pessoa" : "pessoas"}${(S.loja.minimoDia || []).map((v, i) => v !== null && v !== undefined && v !== "" && +v !== +S.loja.minimo && S.loja.abre[i] ? `${DIAS_SEM[i].toLowerCase()}: ${v}` : "").filter(Boolean).map((x, i, a) => (i ? "" : " (") + x + (i === a.length - 1 ? ")" : "")).join(", ")}.${rd >= 0 ? ` A folga de ${DIAS_SEM[rd].toLowerCase()} é em rodízio.` : ""}${S.loja.diasFolga && S.loja.diasFolga.some((v, i) => !v && S.loja.abre[i]) ? ` Folgas ${S.loja.diasFolga.map((v, i) => v && S.loja.abre[i] ? DIAS_SEM[i].toLowerCase() : "").filter(Boolean).join(" / ")}, em revezamento.` : ""} Trocas de folga só combinadas com a gerência.</span>
-    <span class="key"><em class="k1">Folga</em><em class="k2">Férias / falta</em><em class="k3">Feriado / loja fechada</em></span>
+    <span>${varios ? "" : regraEscrita(L)} Trocas de folga só combinadas com a gerência.</span>
+    <span class="key"><em class="k1">Folga</em><em class="k2">Férias / falta</em><em class="k3">Feriado / fechado</em></span>
   </footer>
 </section>`;
+}
+
+function regraEscrita(L) {
+  const p = n => `${n} ${n == 1 ? "pessoa" : "pessoas"}`, dif = (L.minimoDia || []).map((v, i) => v !== null && v !== undefined && v !== "" && +v !== +L.minimo && L.abre[i] ? `${DIAS_SEM[i].toLowerCase()}: ${v}` : "").filter(Boolean);
+  return [+L.minimo ? `<b>Regra:</b> nunca menos de ${p(L.minimo)}${dif.length ? ` (${dif.join(", ")})` : ""}.` : "",
+    (!L.metodo || L.metodo === "auto" || L.metodo === "sequencia") && +L.rodizio >= 0 && L.abre[+L.rodizio] ? `A folga de ${DIAS_SEM[+L.rodizio].toLowerCase()} é em rodízio.` : "",
+    L.metodo !== "ciclo" && L.diasFolga && L.diasFolga.some((v, i) => !v && L.abre[i]) ? `Folgas ${L.diasFolga.map((v, i) => v && L.abre[i] ? DIAS_SEM[i].toLowerCase() : "").filter(Boolean).join(" / ")}, em revezamento.` : ""].filter(Boolean).join(" ");
 }
 
 function ativaNoMes(f, ano, mes) {
@@ -186,7 +206,8 @@ function mesesEntre(a, b) {
 function imprimir() {
   const de = document.getElementById("impDe").value, ate = document.getElementById("impAte").value;
   if (!de || !ate || de > ate) { aviso("Escolha os meses de início e fim."); return; }
-  const como = document.getElementById("impComo").value, pagina = { calendario: (y, m) => paginaMes(y, m, false), tabela: (y, m) => paginasTabela(y, m, S.funcs), cartoes: (y, m) => paginasCartoes(y, m, S.funcs) }[como];
+  const gente = filtrados(); if (!gente.length) { aviso("Ninguém com esse filtro."); return; }
+  const como = document.getElementById("impComo").value, pagina = { calendario: (y, m) => paginaMes(y, m, false, gente), tabela: (y, m) => paginasTabela(y, m, gente), cartoes: (y, m) => paginasCartoes(y, m, gente) }[como];
   document.getElementById("impressao").innerHTML = mesesEntre(de, ate).map(([y, m]) => pagina(y, m)).join("");
   window.print();
 }
@@ -194,31 +215,32 @@ window.addEventListener("afterprint", () => document.getElementById("impressao")
 
 function textoMes(y, m) {
   const mm = String(m).padStart(2, "0");
-  const linhas = [`*Escala de folgas · ${S.loja.nome}*`, `*${NOMES_MES[m - 1]} ${y}*`, ""];
+  const gente = filtrados(), linhas = [`*Escala de folgas · ${S.loja.nome}${setorVisto() ? " · " + setorVisto().nome : ""}*`, `*${NOMES_MES[m - 1]} ${y}*`, ""];
   for (const d of Object.keys(R.dias).sort()) {
     if (!d.startsWith(`${y}-${mm}`)) continue;
-    const x = R.dias[d], it = [];
-    if (x.loja === "Feriado" || x.loja === "Fechada") it.push(`${x.nome || "Loja fechada"} (loja fechada)`);
-    else if (x.loja === "Aberta") for (const f of S.funcs) { const s = x.st[f.id]; if (["Folga", "Férias", "Licença", "Falta"].includes(s)) it.push(`${s} ${f.nome}`); }
+    const x = infoDia(d), it = [];
+    if (x.loja === "Feriado" || x.loja === "Fechada") it.push(`${x.nome || "Fechado"} (fechado)`);
+    else if (x.loja === "Aberta") for (const f of gente) { const s = x.st[f.id]; if (["Folga", "Férias", "Licença", "Falta"].includes(s)) it.push(`${s} ${f.nome}`); }
     if (it.length) linhas.push(`${DS[wd(d)]} ${br(d)}: ${it.join(" · ")}`);
   }
-  const fecha = DIAS_SEM.filter((s, i) => !S.loja.abre[i]).map(s => s.toLowerCase());
-  linhas.push("", `${fecha.length ? `Loja fechada: ${fecha.join(", ")}. ` : ""}Mínimo de ${S.loja.minimo} ${S.loja.minimo == 1 ? "pessoa" : "pessoas"} por dia.`);
+  const L = (setorVisto() || { loja: S.loja }).loja, fecha = DIAS_SEM.filter((s, i) => !L.abre[i]).map(s => s.toLowerCase());
+  const fim = [fecha.length && (!temSetores() || setorVisto()) ? `Fechado: ${fecha.join(", ")}.` : "", +L.minimo && !temSetores() ? `Mínimo de ${L.minimo} ${L.minimo == 1 ? "pessoa" : "pessoas"} por dia.` : ""].filter(Boolean).join(" ");
+  if (fim) linhas.push("", fim);
   return linhas.join("\n");
 }
 function agendaMes(y, m) {
   const mm = String(m).padStart(2, "0"), itens = [];
   for (const d of Object.keys(R.dias).sort()) {
     if (!d.startsWith(`${y}-${mm}`)) continue;
-    const x = R.dias[d], c = [];
-    if (x.loja === "Feriado" || x.loja === "Fechada") c.push(`<div class="tag fer">${esc(x.nome || "Loja fechada")} · loja fechada</div>`);
+    const x = infoDia(d), c = [];
+    if (x.loja === "Feriado" || x.loja === "Fechada") c.push(`<div class="tag fer">${esc(x.nome || "Fechado")} · fechado</div>`);
     else if (x.loja === "Aberta") {
-      for (const f of S.funcs) {
+      for (const f of filtrados()) {
         const s = x.st[f.id];
         if (s === "Folga") c.push(chip(f, x.troca && x.troca.includes(f.id) ? "⇄ Folga (troca):" : "Folga:", true));
         else if (s === "Férias" || s === "Licença" || s === "Falta") c.push(chip(f, s + ":", false));
       }
-      if (x.n < x.min) c.push(`<div class="alerta">⚠ só ${x.n} na loja</div>`);
+      if (x.n < x.min) c.push(`<div class="alerta">⚠ só ${x.n} trabalhando</div>`);
     }
     if (c.length) itens.push(`<li onclick="abrirDia('${d}')"><div class="dia">${+d.slice(8)}<small>${DS[wd(d)]}</small></div><div class="itens">${c.join("")}</div></li>`);
   }
@@ -226,7 +248,7 @@ function agendaMes(y, m) {
 }
 
 // ======================= ABAS =======================
-const ABAS = { escala: "Escala", funcs: "Equipe", excecoes: "Férias, faltas e trocas", loja: "Loja e feriados", backup: "Backup" };
+const ABAS = { escala: "Escala", funcs: "Equipe", excecoes: "Férias, faltas e trocas", loja: "Regras e feriados", backup: "Backup" };
 
 function rotular() {
   for (const tb of document.querySelectorAll("table.lista")) {
@@ -240,52 +262,66 @@ function desenhar() {
     <button class="btn claro mini" onclick="novaEmpresa()">+ Empresa</button>`;
   document.getElementById("abas").innerHTML = Object.entries(ABAS).map(([k, v]) =>
     `<button class="${k === aba ? "on" : ""}" onclick="irPara('${k}')">${v}</button>`).join("");
+  const tab = document.querySelector("#abas .on"), faixa = document.getElementById("abas");
+  if (tab && faixa.scrollWidth > faixa.clientWidth) faixa.scrollLeft = tab.offsetLeft - faixa.offsetLeft - 40;      // no celular, deixa a aba atual à vista
   document.getElementById("conteudo").innerHTML = ({ escala: telaEscala, funcs: telaFuncs, excecoes: telaExcecoes, loja: telaLoja, backup: telaBackup })[aba]();
 }
 
-function telaEscala() {
-  const [y, m] = mesAtual.split("-").map(Number);
-  const meses = mesesEntre(S.loja.inicio.slice(0, 7), S.loja.fim.slice(0, 7));
-  const opt = sel => meses.map(([a, b]) => { const v = `${a}-${String(b).padStart(2, "0")}`; return `<option value="${v}" ${v === sel ? "selected" : ""}>${NOMES_MES[b - 1]} ${a}</option>`; }).join("");
-  const av = R.avisos.length
-    ? `<div class="aviso-erro"><b>⚠ ${R.avisos.length} problema(s) na escala:</b><ul>${R.avisos.slice(0, 30).map(a => `<li>${esc(a)}</li>`).join("")}</ul>${R.avisos.length > 30 ? "…" : ""}</div>`
-    : `<div class="aviso-ok">✔ Escala conferida: todo dia aberto tem ${(S.loja.minimoDia || []).some(v => v !== null && v !== "") ? "o mínimo de pessoas de cada dia" : `pelo menos ${S.loja.minimo} ${S.loja.minimo == 1 ? "pessoa" : "pessoas"}`}, ninguém passa ${S.funcs.some(f => f.diasTrabalho) ? "dos seus dias de trabalho por semana" : `de ${S.loja.diasTrabalho} dias por semana`}${S.loja.limiteHoras ? ` nem de ${S.loja.limiteHoras}h` : ""}.</div>`;
-  const mesStr = `${y}-${String(m).padStart(2, "0")}`;
-  const info = (R.avisosInfo || []).length ? `<div style="margin-top:10px;background:#fffbeb;color:#92400e;border-radius:8px;padding:10px 14px"><b>Observações da escala (${R.avisosInfo.length}):</b><ul style="margin:6px 0 0;padding-left:20px">${R.avisosInfo.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>` : "";
-  const semanasMes = R.semanas.filter(s => s.seg.slice(0, 7) === mesStr || s.fim.slice(0, 7) === mesStr);
-  const rd = +S.loja.rodizio;
-  const tabSem = `<table class="lista"><tr><th>Semana</th>${rd >= 0 ? `<th>Folga no ${DS[rd]}</th>` : ""}${S.funcs.map(f => `<th><span class="bola" style="background:${f.cor}"></span>${esc(f.nome)}</th>`).join("")}</tr>
-    ${semanasMes.map(s => `<tr><td>${br(s.seg)} a ${br(s.fim)}</td>${rd >= 0 ? `<td>${(s.rodizio || (s.quem ? [s.quem] : [])).map(id => esc(funcPorId(id).nome)).join(", ") || "—"}</td>` : ""}
-      ${S.funcs.map(f => `<td>${s.folga[f.id].length ? s.folga[f.id].map(d => DS[wd(d)] + " " + br(d)).join(", ") : "—"} <span style="color:#9ca3af">· ${s.trab[f.id]} dias / ${s.trab[f.id] * (+f.horas || 0)}h</span></td>`).join("")}</tr>`).join("")}</table>`;
-  const tabStats = `<table class="lista"><tr><th>Colaborador(a)</th><th>Horário</th>${rd >= 0 ? `<th>Folgas no ${DS[rd]}</th><th>Super folgas (${DS[rd]} + próximo dia)</th>` : ""}<th>Folgas em dia aberto</th><th>Dias trabalhados</th></tr>
-    ${S.funcs.map(f => { const s = R.stats[f.id] || {}; return `<tr><td><span class="bola" style="background:${f.cor}"></span><b>${esc(f.nome)}</b></td><td>${esc(f.horario || "")}</td>${rd >= 0 ? `<td>${s.rodizio}</td><td>${s.superFolga}${s.superDatas && s.superDatas.length ? ` <span style="color:#9ca3af">(${s.superDatas.map(br).join(", ")})</span>` : ""}</td>` : ""}<td>${s.folgas}</td><td>${s.trab}</td></tr>`; }).join("")}</table>`;
-  if (!S.funcs.length) return `<div class="card"><h2>Bem-vindo! Comece por aqui</h2>
-    <p class="ajuda">Este programa monta a escala de folgas da sua equipe e confere se a loja nunca fica com menos gente que o necessário. Tudo fica guardado só neste aparelho.</p>
+const NOME_ALERTA = { minimo: "Dias com menos gente que o mínimo", cobertura: "Falta gente em algum cargo ou turno", folga: "Folgas que não couberam", domingo: "Domingo de folga não cumprido", seguidos: "Mais de 6 dias seguidos de trabalho", descanso: "Menos de 11 horas de descanso", dias: "Dias de trabalho acima do combinado", horas: "Horas acima do limite", troca: "Trocas com problema", regra: "Regras para corrigir", obs: "Observações" };
+// alertas agrupados por tipo: o título diz quantos são, e cada linha leva ao dia
+function painelAlertas() {
+  const v = setorVisto(), meus = R.alertas.filter(a => !v || a.setor === v.id), erros = meus.filter(a => a.nivel === "erro"), infos = meus.filter(a => a.nivel === "info");
+  const grupos = l => { const g = {}; for (const a of l) (g[a.tipo] = g[a.tipo] || []).push(a); return Object.entries(g); };
+  const linha = a => `<li>${a.data && R.dias[a.data] ? `<button class="link" onclick="irAoDia('${a.data}')">${esc(a.msg)}</button>` : esc(a.msg)}</li>`;
+  const bloco = (l, aberto) => grupos(l).map(([t, x]) => `<details ${aberto && x.length <= 6 ? "open" : ""}><summary><b>${NOME_ALERTA[t] || t}</b> (${x.length})</summary><ul>${x.slice(0, 60).map(linha).join("")}${x.length > 60 ? `<li>e mais ${x.length - 60}</li>` : ""}</ul></details>`).join("");
+  return (erros.length ? `<div class="aviso-erro"><b>⚠ ${erros.length} ${erros.length === 1 ? "problema" : "problemas"} na escala${v ? ` de ${esc(v.nome)}` : ""}</b>${bloco(erros, true)}</div>`
+    : `<div class="aviso-ok">✔ Escala conferida: há gente suficiente todos os dias, e as folgas, as horas e os descansos estão dentro das regras.</div>`)
+    + (infos.length ? `<div class="aviso-info">${bloco(infos, true)}</div>` : "");
+}
+function irAoDia(d) { mesAtual = d.slice(0, 7); desenhar(); abrirDia(d); }
+
+function boasVindas() {
+  return `<div class="card"><h2>Bem-vindo! Comece por aqui</h2>
+    <p class="ajuda">Este programa monta a escala de folgas da sua equipe e confere se sempre há gente suficiente. Serve para uma loja de 3 pessoas ou para uma empresa com vários setores. Tudo fica guardado só neste aparelho.</p>
     <ol style="line-height:1.9;margin:0;padding-left:22px">
-      <li><b>Loja e feriados:</b> nome da loja, início da escala, dias em que a loja abre e mínimo de pessoas por dia. Busque os feriados nacionais com um toque e importe os da sua cidade (arquivo .ics).</li>
-      <li><b>Equipe:</b> cadastre as pessoas. A ordem da lista é a ordem do rodízio da folga de sábado.</li>
-      <li><b>Férias, faltas e trocas:</b> lance férias, faltas, folgas combinadas e trocas de folga.</li>
-      <li><b>Escala:</b> confira o calendário, toque num dia para ajustar, imprima ou copie para o WhatsApp.</li>
+      <li><b>Regras e feriados:</b> período da escala, dias em que abre e mínimo de pessoas. Empresa grande? Crie os setores e os turnos.</li>
+      <li><b>Equipe:</b> cadastre as pessoas uma a uma ou cole a lista do Excel.</li>
+      <li><b>Férias, faltas e trocas:</b> lance o que já está combinado.</li>
+      <li><b>Escala:</b> confira, ajuste, imprima ou mande no WhatsApp.</li>
       <li><b>Backup:</b> de vez em quando, salve um backup.</li>
     </ol>
-    <div class="linha" style="margin-top:14px"><button class="btn" onclick="irPara('loja')">Começar: regras da loja →</button>
-      <button class="btn claro" onclick="carregarExemplo()">Ver um exemplo pronto</button></div></div>`;
+    <div class="linha" style="margin-top:14px"><button class="btn" onclick="irPara('loja')">Começar: regras da empresa →</button></div></div>
+  <div class="card"><h2>Ou veja um exemplo pronto</h2><p class="ajuda">Abre como uma empresa separada, com nomes inventados. Dá para mexer à vontade.</p>
+    <div class="exemplos">${Object.entries(EXEMPLOS).map(([k, e]) => `<button onclick="carregarExemplo('${k}')"><b>${e.nome}</b><span>${e.desc}</span></button>`).join("")}</div></div>`;
+}
+function telaEscala() {
+  if (!S.funcs.length) return boasVindas();
+  const [y, m] = mesAtual.split("-").map(Number), mesStr = mesAtual, v = visaoAtual(), gente = filtrados(), pequena = S.funcs.length <= 8;
+  const meses = mesesEntre(S.loja.inicio.slice(0, 7), S.loja.fim.slice(0, 7)).map(([a, b]) => [`${a}-${String(b).padStart(2, "0")}`, `${NOMES_MES[b - 1]} ${a}`]);
+  const semanasMes = R.semanas.filter(s => s.seg.slice(0, 7) === mesStr || s.fim.slice(0, 7) === mesStr);
+  const LV = (setorVisto() || R.setores[0]).loja, seq = (setorVisto() || R.setores[0]).metodo === "sequencia", rd = seq && (!temSetores() || setorVisto()) ? +LV.rodizio : -1, dom = R.setores.some(s => s.loja.abre[6]), sab = R.setores.some(s => s.loja.abre[5]);
+  const tabSem = `<table class="lista"><tr><th>Semana</th>${rd >= 0 ? `<th>Folga no ${DS[rd]}</th>` : ""}${gente.map(f => `<th><span class="bola" style="background:${f.cor}"></span>${esc(f.nome)}</th>`).join("")}</tr>
+    ${semanasMes.map(s => `<tr><td>${br(s.seg)} a ${br(s.fim)}</td>${rd >= 0 ? `<td>${s.rodizio.map(id => esc(funcPorId(id).nome)).join(", ") || "—"}</td>` : ""}
+      ${gente.map(f => `<td>${s.folga[f.id].length ? s.folga[f.id].map(d => DS[wd(d)] + " " + br(d)).join(", ") : "—"} <span class="fraco">· ${s.trab[f.id]} dias / ${+(s.trab[f.id] * (+f.horas || 0)).toFixed(1)}h</span></td>`).join("")}</tr>`).join("")}</table>`;
+  const tabStats = `<table class="lista"><tr><th>Colaborador(a)</th>${temSetores() ? "<th>Setor</th>" : ""}${pequena ? "<th>Horário</th>" : ""}<th>Dias trabalhados</th><th>Folgas</th>${sab ? "<th>Sábados de folga</th>" : ""}${dom ? "<th>Domingos de folga</th>" : ""}${rd >= 0 && pequena ? `<th>Super folgas (${DS[rd]} + próximo dia)</th>` : ""}</tr>
+    ${gente.map(f => { const s = R.stats[f.id] || {}; return `<tr><td><span class="bola" style="background:${f.cor}"></span><b>${esc(f.nome)}</b></td>${temSetores() ? `<td>${esc((setorDe(f) || { nome: "Sem setor" }).nome)}</td>` : ""}${pequena ? `<td>${esc(f.horario || "")}</td>` : ""}<td>${s.trab}</td><td>${s.folgas}</td>${sab ? `<td>${s.sabados}</td>` : ""}${dom ? `<td>${s.domingos}</td>` : ""}${rd >= 0 && pequena ? `<td>${s.superFolga}${s.superDatas && s.superDatas.length ? ` <span class="fraco">(${s.superDatas.map(br).join(", ")})</span>` : ""}</td>` : ""}</tr>`; }).join("")}</table>`;
   return `
   ${guardaOk ? "" : `<div class="card"><div class="aviso-erro"><b>Atenção:</b> este navegador não está guardando os dados. O que for lançado some ao fechar a página. Use a aba Backup para salvar.</div></div>`}
-  <div class="card">${av}${info}</div>
   <div class="card">
     <div class="linha" style="justify-content:space-between">
-      <div class="nav"><button class="btn claro" onclick="mudaMes(-1)">◀</button><div class="mes">${NOMES_MES[m - 1]} ${y}</div><button class="btn claro" onclick="mudaMes(1)">▶</button></div>
-      <div class="seg-visao" role="group" aria-label="Como ver a escala"><button class="${visaoAtual() === "calendario" ? "on" : ""}" onclick="setVisao('calendario')">Calendário</button><button class="${visaoAtual() === "tabela" ? "on" : ""}" onclick="setVisao('tabela')">Tabela</button></div>
-      <div class="linha" style="margin:0"><button class="btn claro" onclick="copiar(textoMes(${y}, ${m}), 'Escala do mês copiada. Agora é só colar no WhatsApp.')">📋 Copiar para o WhatsApp</button></div>
+      <div class="nav"><button class="btn claro" aria-label="Mês anterior" onclick="mudaMes(-1)">◀</button><div class="mes">${NOMES_MES[m - 1]} ${y}</div><button class="btn claro" aria-label="Próximo mês" onclick="mudaMes(1)">▶</button></div>
+      <div class="seg-visao" role="group" aria-label="Como ver a escala">${[["calendario", "Calendário"], ["tabela", "Tabela"]].map(([k, n]) => `<button class="${v === k ? "on" : ""}" onclick="setVisao('${k}')">${n}</button>`).join("")}</div>
+      <button class="btn claro" onclick="copiar(textoMes(${y}, ${m}), 'Escala do mês copiada. Agora é só colar no WhatsApp.')">📋 Copiar para o WhatsApp</button>
     </div>
-    <div class="linha">Imprimir <select id="impComo">${[["calendario", "calendário"], ["tabela", "tabela (mural)"], ["cartoes", "cartões individuais"]].map(([k, v]) => `<option value="${k}" ${k === visaoAtual() ? "selected" : ""}>${v}</option>`).join("")}</select> de <select id="impDe">${opt(mesStr)}</select> até <select id="impAte">${opt(mesStr)}</select>
-      <button class="btn" onclick="imprimir()">🖨 Imprimir / PDF</button></div>
-    <p class="ajuda">Toque (ou clique) em um dia para lançar folga combinada, falta, férias, feriado ou fechamento da loja. A escala é recalculada na hora.${visaoAtual() === "tabela" ? " Toque num nome para abrir o cartão da pessoa e mandar no WhatsApp." : ""}</p>
-    ${visaoAtual() === "tabela" ? `<div class="rola">${tabelaMes(y, m, S.funcs.filter(f => ativaNoMes(f, y, m)), true)}</div>${legendaTabela()}` : paginaMes(y, m, true)}
+    ${barraFiltro()}
+    ${v === "tabela" ? `<div class="rola">${tabelaMes(y, m, gente.filter(f => ativaNoMes(f, y, m)), true)}</div>${legendaTabela()}` : paginaMes(y, m, true, gente)}
+    <p class="ajuda" style="margin:10px 0">Toque em um dia para lançar folga, falta, férias ou feriado. A escala é recalculada na hora.${v === "tabela" ? " Toque num nome para abrir o cartão da pessoa." : ""}</p>
+    <div class="linha" style="margin:0">Imprimir <select id="impComo">${opcoes([["calendario", "calendário"], ["tabela", "tabela (mural)"], ["cartoes", "cartões individuais"]], v)}</select> de <select id="impDe">${opcoes(meses, mesStr)}</select> até <select id="impAte">${opcoes(meses, mesStr)}</select>
+      <button class="btn" onclick="imprimir()">🖨 Imprimir / PDF</button>${filtrando() ? `<span class="fraco">só o que está no filtro (${gente.length} pessoas)</span>` : ""}</div>
   </div>
-  ${visaoAtual() === "tabela" ? "" : `<div class="card"><h2>Lista do mês</h2>${agendaMes(y, m)}</div>`}
-  ${S.funcs.length > 8 ? "" : `<div class="card"><h2>Semanas deste mês</h2>${tabSem}</div>`}
+  <div class="card">${painelAlertas()}</div>
+  ${v === "tabela" || !pequena ? "" : `<div class="card"><h2>Lista do mês</h2>${agendaMes(y, m)}</div>`}
+  ${pequena ? `<div class="card"><h2>Semanas deste mês</h2>${tabSem}</div>` : ""}
   <div class="card"><h2>Resumo do período (${brAno(S.loja.inicio)} a ${brAno(S.loja.fim)})</h2>${tabStats}</div>`;
 }
 
@@ -300,21 +336,27 @@ function abrirDia(d) {
   const info = R.dias[d];
   const doDia = S.excecoes.filter(e => e.de <= d && d <= (e.ate || e.de));
   const dl = S.dias.filter(x => x.data === d);
-  const situ = info ? S.funcs.map(f => `<div><span class="bola" style="background:${f.cor}"></span><b>${esc(f.nome)}</b>: ${esc(info.st[f.id])}</div>`).join("") : "<i>Fora do período da escala.</i>";
+  const naVista = filtrados();
+  // muita gente: agrupa por situação; pouca gente: uma linha por pessoa
+  const grupos = {}; if (info) for (const f of naVista) { const q = turnoPor(info.turno[f.id]), s = info.st[f.id], k = s === "Trabalha" ? (q ? `Trabalhando · ${q.nome}` : "Trabalhando") : s; if (k !== "—") (grupos[k] = grupos[k] || []).push(f); }
+  const ordem = Object.keys(grupos).sort((a, b) => b.startsWith("Trab") - a.startsWith("Trab") || listaTurnos().findIndex(q => a.endsWith(q.nome)) - listaTurnos().findIndex(q => b.endsWith(q.nome)));
+  const falt = info ? (setorVisto() ? setorVisto().dias[d].faltam : info.faltam) : [];
+  const situ = !info ? "<i>Fora do período da escala.</i>" : (falt.length ? `<div class="aviso-erro" style="margin-bottom:10px">${falt.map(q => `⚠ ${esc(q.setor ? q.setor + ": " : "")}${esc(q.nome)} com ${q.n} de ${q.min}`).join("<br>")}</div>` : "") + (naVista.length <= 8 ? naVista.map(f => `<div><span class="bola" style="background:${f.cor}"></span><b>${esc(f.nome)}</b>: ${esc(info.st[f.id])}${turnoPor(info.turno[f.id]) ? " · " + esc(turnoPor(info.turno[f.id]).nome) : ""}</div>`).join("")
+    : ordem.map(k => `<details class="situ" ${k.startsWith("Trab") ? "" : "open"}><summary><b>${esc(k)}</b> (${grupos[k].length})</summary>${[...new Set(grupos[k].map(f => f.cargo || ""))].map(c => `<p>${c ? `<b>${esc(c)}:</b> ` : ""}${grupos[k].filter(f => (f.cargo || "") === c).map(f => esc(f.nome)).join(", ")}</p>`).join("")}</details>`).join(""));
   document.getElementById("modal").innerHTML = `<div class="fundo" onclick="if(event.target===this)fecharModal()"><div class="janela">
     <h2>${DIAS_SEM[wd(d)]}, ${brAno(d)}</h2>
     ${situ}
     ${doDia.length ? `<h4>Lançamentos neste dia</h4>${doDia.map(e => `<div class="linha"><span class="bola" style="background:${(funcPorId(e.func) || {}).cor}"></span>${esc((funcPorId(e.func) || {}).nome)}: ${TIPOS[e.tipo]} ${e.ate && e.ate !== e.de ? `(${br(e.de)} a ${br(e.ate)})` : ""} ${e.obs ? "· " + esc(e.obs) : ""} <button class="btn perigo mini" onclick="removerExc('${e.id}');abrirDia('${d}')">Remover</button></div>`).join("")}` : ""}
     <h4>Lançar para um colaborador</h4>
-    <div class="linha"><select id="mF">${S.funcs.map(f => `<option value="${f.id}">${esc(f.nome)}</option>`).join("")}</select>
+    <div class="linha"><select id="mF">${opcoesPessoas("", naVista)}</select>
       <select id="mT">${Object.entries(TIPOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
     <div class="linha">de ${brAno(d)} até <input type="date" id="mA" value="${d}"> <input type="text" id="mO" placeholder="Observação (opcional)" style="flex:1"></div>
     <div class="linha"><button class="btn" onclick="addExc('${d}', mF.value, mT.value, mA.value, mO.value);abrirDia('${d}')">Lançar</button></div>
     ${S.funcs.length > 1 ? `<h4>Trocar folga nesta semana</h4>
-    <div class="linha"><select id="mTa">${S.funcs.map(f => `<option value="${f.id}">${esc(f.nome)}</option>`).join("")}</select> troca a folga com
-      <select id="mTb">${S.funcs.map((f, i) => `<option value="${f.id}" ${i === 1 ? "selected" : ""}>${esc(f.nome)}</option>`).join("")}</select>
+    <div class="linha"><select id="mTa">${opcoesPessoas("", naVista)}</select> troca a folga com
+      <select id="mTb">${opcoesPessoas((naVista[1] || {}).id, naVista)}</select>
       <button class="btn" onclick="addTroca('${d}', mTa.value, mTb.value, '');abrirDia('${d}')">⇄ Trocar</button></div>` : ""}
-    <h4>Loja neste dia</h4>
+    <h4>${temSetores() ? "Empresa" : "Funcionamento"} neste dia</h4>
     <div class="linha"><select id="mL"><option value="">Normal</option>${Object.entries(TIPOS_DIA).map(([k, v]) => `<option value="${k}" ${dl[0] && dl[0].tipo === k ? "selected" : ""}>${v}</option>`).join("")}</select>
       <input type="text" id="mN" placeholder="Nome (ex.: Feriado municipal)" value="${esc(dl[0] ? dl[0].nome : "")}" style="flex:1">
       <button class="btn" onclick="setDiaLoja('${d}', mL.value, mN.value);abrirDia('${d}')">Salvar</button></div>
@@ -329,32 +371,11 @@ function addExc(de, func, tipo, ate, obs) {
 function removerExc(id) { S.excecoes = S.excecoes.filter(e => e.id !== id); salvar(); }
 function setDiaLoja(d, tipo, nome) {
   S.dias = S.dias.filter(x => x.data !== d);
-  if (tipo) S.dias.push({ data: d, nome: nome || (tipo === "fechada" ? "Loja fechada" : tipo === "feriado" ? "Feriado" : ""), tipo, cat: "", origem: "manual" });
+  if (tipo) S.dias.push({ data: d, nome: nome || (tipo === "fechada" ? "Fechado" : tipo === "feriado" ? "Feriado" : ""), tipo, cat: "", origem: "manual" });
   S.dias.sort((a, b) => a.data.localeCompare(b.data)); salvar();
 }
 
-// ----- colaboradoras -----
-function telaFuncs() {
-  const seqOpts = v => [0, 1, 2, 3, 4, 5, 6].filter(w => S.loja.abre[w] && w !== +S.loja.rodizio && (!S.loja.diasFolga || S.loja.diasFolga[w])).map(w => `<option value="${w}" ${+v === w ? "selected" : ""}>${DIAS_SEM[w]}</option>`).join("");
-  return `<div class="card"><h2>Equipe</h2>
-  <p class="ajuda">A ordem da lista é a ordem do rodízio de ${+S.loja.rodizio >= 0 ? DIAS_SEM[+S.loja.rodizio].toLowerCase() : "folga"} (use ▲▼). "Sequência começa em" é o dia da 1ª folga da semana; depois ela avança um dia por semana. Admissão e desligamento são opcionais: fora dessas datas a pessoa não entra na escala. Em "Regras próprias" dá para mudar os dias de trabalho, os dias em que a pessoa não pode folgar e a folga de domingo só para ela.</p>
-  ${S.funcs.length ? "" : '<p class="aviso-erro">Nenhum colaborador cadastrado ainda. Adicione abaixo.</p>'}
-  <table class="lista"><tr><th>Ordem</th><th>Nome</th><th>Cor</th><th>Horas/dia</th><th>Horário (texto)</th><th>Sequência começa em</th><th>Admissão</th><th>Desligamento</th><th>Regras próprias</th><th></th></tr>
-  ${S.funcs.map((f, i) => `<tr>
-    <td><button class="btn claro mini" onclick="moverFunc(${i},-1)">▲</button> <button class="btn claro mini" onclick="moverFunc(${i},1)">▼</button></td>
-    <td><input type="text" value="${esc(f.nome)}" onchange="setFunc('${f.id}','nome',this.value)"></td>
-    <td><input type="color" value="${f.cor}" onchange="setFunc('${f.id}','cor',this.value)"></td>
-    <td><input type="number" min="1" max="12" step="0.5" value="${f.horas}" onchange="setFunc('${f.id}','horas',+this.value)"></td>
-    <td><input type="text" value="${esc(f.horario || "")}" onchange="setFunc('${f.id}','horario',this.value)"></td>
-    <td><select onchange="setFunc('${f.id}','seq',+this.value)">${seqOpts(f.seq)}</select></td>
-    <td><input type="date" value="${f.admissao || ""}" onchange="setFunc('${f.id}','admissao',this.value)"></td>
-    <td><input type="date" value="${f.desligamento || ""}" onchange="setFunc('${f.id}','desligamento',this.value)"></td>
-    <td>${regrasFunc(f)}</td>
-    <td><button class="btn claro mini" onclick="abrirCartao('${f.id}')" title="Ver a escala da pessoa, mandar a imagem no WhatsApp ou baixar para o calendário">Cartão</button> <button class="btn perigo mini" onclick="removerFunc('${f.id}')">Excluir</button></td></tr>`).join("")}
-  </table>
-  <div class="linha" style="margin-top:12px"><input type="text" id="novoNome" placeholder="Nome do novo colaborador"> admissão <input type="date" id="novoAdm">
-    <button class="btn" onclick="novaFunc()">+ Adicionar</button></div></div>`;
-}
+// ----- calendário do celular -----
 function exportarIcsFunc(id) {
   const f = funcPorId(id);
   const datas = Object.keys(R.dias).filter(d => R.dias[d].st[id] === "Folga").sort();
@@ -366,49 +387,17 @@ function exportarIcsFunc(id) {
   baixar(`Folgas ${f.nome.replace(/[\\/:*?"<>|]/g, "")}.ics`, ics, "text/calendar;charset=utf-8");
   aviso(`${datas.length} folgas de ${f.nome} exportadas. Abra o arquivo no celular para adicionar ao calendário.`);
 }
-function setFunc(id, k, v) { funcPorId(id)[k] = v; salvar(); }
-// regras que valem só para uma pessoa (versão 2). Vazio = segue a regra da empresa.
-const regrasAbertas = new Set();
-function regrasFunc(f) {
-  const L = S.loja, nf = f.naoFolga || [];
-  const resumo = [f.diasTrabalho ? `${f.diasTrabalho} dias/sem.` : "", nf.some(Boolean) ? `não folga ${DIAS_SEM.filter((s, i) => nf[i]).map(s => s.slice(0, 3).toLowerCase()).join("/")}` : "",
-    L.abre[6] && f.domingoCada !== undefined && f.domingoCada !== "" ? `domingo a cada ${f.domingoCada || "—"}` : ""].filter(Boolean).join(" · ");
-  return `<details ${regrasAbertas.has(f.id) ? "open" : ""} ontoggle="this.open?regrasAbertas.add('${f.id}'):regrasAbertas.delete('${f.id}')"><summary>${resumo ? esc(resumo) : "padrão da empresa"}</summary>
-    <div class="regras-func">
-      <label>Dias de trabalho por semana <input type="number" min="1" max="7" placeholder="${L.diasTrabalho}" value="${f.diasTrabalho || ""}" onchange="setFunc('${f.id}','diasTrabalho',this.value===''?'':+this.value)"></label>
-      <div>Não pode folgar em: ${DIAS_SEM.map((s, i) => L.abre[i] ? `<label><input type="checkbox" ${nf[i] ? "checked" : ""} onchange="setNaoFolga('${f.id}',${i},this.checked)"> ${s.slice(0, 3)}</label>` : "").join(" ")}</div>
-      ${L.abre[6] ? `<label>Folga no domingo a cada <input type="number" min="0" max="12" placeholder="${L.domingoCada || "—"}" value="${f.domingoCada ?? ""}" onchange="setFunc('${f.id}','domingoCada',this.value===''?'':+this.value)"> semanas</label>` : ""}
-    </div></details>`;
-}
-function setNaoFolga(id, i, v) { const f = funcPorId(id); f.naoFolga = f.naoFolga || [false, false, false, false, false, false, false]; f.naoFolga[i] = v; salvar(); }
-function setMinimoDia(i, v) { const L = S.loja; L.minimoDia = L.minimoDia || [null, null, null, null, null, null, null]; L.minimoDia[i] = v === "" ? null : +v; salvar(); }
-function moverFunc(i, n) { const j = i + n; if (j < 0 || j >= S.funcs.length) return; [S.funcs[i], S.funcs[j]] = [S.funcs[j], S.funcs[i]]; salvar(); }
-async function removerFunc(id) {
-  if (!await perguntar(`Excluir ${funcPorId(id).nome} e todos os lançamentos? (Para quem saiu da loja, prefira preencher o desligamento.)`, "Excluir")) return;
-  S.funcs = S.funcs.filter(f => f.id !== id); S.excecoes = S.excecoes.filter(e => e.func !== id); S.trocas = (S.trocas || []).filter(t => t.a !== id && t.b !== id); salvar();
-}
-function novaFunc() {
-  const nome = document.getElementById("novoNome").value.trim();
-  if (!nome) { aviso("Digite o nome."); return; }
-  const usadas = S.funcs.map(f => f.cor.toUpperCase());
-  const cor = CORES.find(c => !usadas.includes(c.toUpperCase())) || CORES[S.funcs.length % CORES.length];
-  // começa a sequência no dia da semana menos usado
-  const sd = [0, 1, 2, 3, 4, 5, 6].filter(w => S.loja.abre[w] && w !== +S.loja.rodizio && (!S.loja.diasFolga || S.loja.diasFolga[w]));
-  const seq = sd.slice().sort((a, b) => S.funcs.filter(f => +f.seq === a).length - S.funcs.filter(f => +f.seq === b).length)[0] ?? 0;
-  S.funcs.push({ id: uid("f"), nome, cor, horas: 8, horario: "", seq, admissao: document.getElementById("novoAdm").value, desligamento: "" });
-  salvar();
-}
-
 // ----- exceções -----
 function telaExcecoes() {
   const lista = S.excecoes.slice().sort((a, b) => a.de.localeCompare(b.de));
-  const cor = { ferias: "#dbeafe", licenca: "#e0e7ff", falta: "#fee2e2", folga: "#dcfce7" };
+  const cor = { ferias: "#dbeafe", licenca: "#e0e7ff", falta: "#fee2e2", folga: "#dcfce7", trabalho: "#fef3c7" };
   return `<div class="card"><h2>Férias, faltas e folgas combinadas</h2>
   <p class="ajuda"><b>Férias</b> e <b>Licença/atestado</b>: a pessoa fica fora da escala. Se voltar no meio da semana, ainda ganha a folga dessa semana.<br>
   <b>Falta</b>: ela não trabalha, mas continua tendo a folga da semana em outro dia.<br>
-  <b>Folga combinada</b>: fixa a folga num dia (ex.: troca de folga, pedido da contabilidade). Conta como a folga da semana. Se cair no ${+S.loja.rodizio >= 0 ? DIAS_SEM[+S.loja.rodizio].toLowerCase() : "dia de rodízio"}, ela usa a vez de quem seria, e essa pessoa fica com a próxima vez dela.</p>
+  <b>Folga combinada</b>: fixa a folga num dia (ex.: troca de folga, pedido da contabilidade). Conta como a folga da semana. Se cair no dia de rodízio, ela usa a vez de quem seria, e essa pessoa fica com a próxima vez dela.<br>
+  <b>Trabalho combinado</b>: garante que a pessoa trabalha naquele dia. A folga dela vai para outro dia da semana (no ciclo contínuo, é um plantão a mais).</p>
   ${S.funcs.length ? "" : '<p class="aviso-erro">Cadastre a equipe primeiro (aba Equipe).</p>'}
-  <div class="linha"><select id="eF">${S.funcs.map(f => `<option value="${f.id}">${esc(f.nome)}</option>`).join("")}</select>
+  <div class="linha"><select id="eF">${opcoesPessoas()}</select>
     <select id="eT">${Object.entries(TIPOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
     de <input type="date" id="eDe"> até <input type="date" id="eAte"> <input type="text" id="eO" placeholder="Observação">
     <button class="btn" onclick="if(!eDe.value){aviso('Informe a data inicial.');return;} addExc(eDe.value, eF.value, eT.value, eAte.value, eO.value)">+ Lançar</button></div>
@@ -419,8 +408,8 @@ function telaExcecoes() {
   </table></div>
   <div class="card"><h2>⇄ Trocas de folga</h2>
   <p class="ajuda">Duas pessoas trocam a folga entre si numa semana: cada uma fica com o dia de folga da outra. Só essa semana muda, e a sequência das semanas seguintes continua igual. Escolha qualquer dia da semana da troca.</p>
-  <div class="linha">Semana do dia <input type="date" id="tS"> <select id="tA">${S.funcs.map(f => `<option value="${f.id}">${esc(f.nome)}</option>`).join("")}</select> troca com
-    <select id="tB">${S.funcs.map((f, i) => `<option value="${f.id}" ${i === 1 ? "selected" : ""}>${esc(f.nome)}</option>`).join("")}</select>
+  <div class="linha">Semana do dia <input type="date" id="tS"> <select id="tA">${opcoesPessoas()}</select> troca com
+    <select id="tB">${opcoesPessoas((S.funcs[1] || {}).id)}</select>
     <input type="text" id="tO" placeholder="Observação"> <button class="btn" onclick="addTroca(tS.value, tA.value, tB.value, tO.value)">⇄ Trocar</button></div>
   <table class="lista"><tr><th>Semana</th><th>Troca</th><th>Como ficou</th><th>Observação</th><th></th></tr>
   ${(S.trocas || []).slice().sort((a, b) => a.semana.localeCompare(b.semana)).map(t => {
@@ -434,51 +423,14 @@ function telaExcecoes() {
 function addTroca(d, a, b, obs) {
   if (!d) { aviso("Escolha um dia da semana da troca."); return; }
   if (a === b) { aviso("Escolha duas pessoas diferentes."); return; }
+  if (setorDe(funcPorId(a)) !== setorDe(funcPorId(b))) { aviso("A troca precisa ser entre pessoas do mesmo setor."); return; }
   const semana = add(d, -wd(d));
   S.trocas = (S.trocas || []).filter(t => !(t.semana === semana && [t.a, t.b].sort().join() === [a, b].sort().join()));
   S.trocas.push({ id: uid("t"), semana, a, b, obs: obs || "" }); salvar();
 }
 function removerTroca(id) { S.trocas = (S.trocas || []).filter(t => t.id !== id); salvar(); }
 
-// ----- loja e feriados -----
-function telaLoja() {
-  const L = S.loja;
-  const anos = [...new Set(S.dias.map(x => x.data.slice(0, 4)))].sort();
-  return `<div class="card"><h2>Regras da empresa</h2><p class="ajuda">Tudo aqui vale só para a empresa selecionada no alto. Cada empresa tem suas regras, sua equipe e seus feriados.</p>
-  <div class="linha">Nome da empresa <input type="text" value="${esc(L.nome)}" onchange="setLoja('nome',this.value)"> <button class="btn perigo mini" onclick="excluirEmpresa()">Excluir esta empresa</button></div>
-  <div class="linha">Escala de <input type="date" value="${L.inicio}" onchange="setLoja('inicio',this.value)"> até <input type="date" value="${L.fim}" onchange="setLoja('fim',this.value)"></div>
-  <div class="linha">Loja abre: ${DIAS_SEM.map((s, i) => `<label><input type="checkbox" ${L.abre[i] ? "checked" : ""} onchange="S.loja.abre[${i}]=this.checked;salvar()"> ${s}</label>`).join(" ")}</div>
-  <div class="linha">Mínimo de pessoas trabalhando por dia <input type="number" min="1" value="${L.minimo}" onchange="setLoja('minimo',+this.value)">
-    &nbsp; Dias de trabalho por semana <input type="number" min="1" max="6" value="${L.diasTrabalho}" onchange="setLoja('diasTrabalho',+this.value)">
-    &nbsp; Limite de horas por semana <input type="number" min="0" value="${L.limiteHoras}" onchange="setLoja('limiteHoras',+this.value)"></div>
-  <div class="linha">Mínimo diferente em algum dia? ${DIAS_SEM.map((s, i) => L.abre[i] ? `<label>${s.slice(0, 3)} <input type="number" min="0" style="width:60px" placeholder="${L.minimo}" value="${L.minimoDia && L.minimoDia[i] !== null && L.minimoDia[i] !== undefined ? L.minimoDia[i] : ""}" onchange="setMinimoDia(${i},this.value)"></label>` : "").join(" ")}
-    <span style="color:#6b7280;font-size:13px">(em branco = mínimo geral)</span></div>
-  <div class="linha">Como distribuir as folgas <select onchange="setLoja('metodo',this.value)">${[["", "Automático"], ["sequencia", "Em sequência (a folga avança um dia por semana)"], ["equilibrada", "Equilibrada (escolhe os dias com mais gente)"]].map(([k, v]) => `<option value="${k}" ${(L.metodo || "") === k ? "selected" : ""}>${v}</option>`).join("")}</select>
-    <span style="color:#6b7280;font-size:13px">(automático = em sequência; em loja aberta 7 dias com 6x1, equilibrada)</span></div>
-  <div class="linha">Dia de folga em rodízio <select onchange="setLoja('rodizio',+this.value)"><option value="-1">Nenhum</option>${DIAS_SEM.map((s, i) => `<option value="${i}" ${+L.rodizio === i ? "selected" : ""}>${s}</option>`).join("")}</select>
-    ${+L.rodizio >= 0 ? `&nbsp; pessoas por vez <input type="number" min="1" max="10" style="width:60px" value="${L.rodizioQtd || 1}" onchange="setLoja('rodizioQtd',+this.value)">` : ""}</div>
-  ${L.abre[6] ? `<div class="linha">Cada pessoa folga 1 domingo a cada <input type="number" min="0" max="12" style="width:60px" value="${L.domingoCada || ""}" placeholder="—" onchange="setLoja('domingoCada',+this.value)"> semanas <span style="color:#6b7280;font-size:13px">(em branco = sem regra de domingo; dá para mudar por pessoa na aba Equipe)</span></div>` : ""}
-  <div class="linha">Folgas da semana só nestes dias: ${DIAS_SEM.map((s, i) => L.abre[i] && i !== +L.rodizio ? `<label><input type="checkbox" ${!L.diasFolga || L.diasFolga[i] ? "checked" : ""} onchange="if(!S.loja.diasFolga)S.loja.diasFolga=[true,true,true,true,true,true,true];S.loja.diasFolga[${i}]=this.checked;salvar()"> ${s}</label>` : "").join(" ")}
-    <span style="color:#6b7280;font-size:13px">(a folga de cada um vai alternando entre os dias marcados, uma vez por semana)</span></div>
-  <div class="linha"><label><input type="checkbox" ${L.feriadoExtra ? "checked" : ""} onchange="setLoja('feriadoExtra',this.checked)"> Feriado conta como folga extra (na semana com feriado a pessoa continua tendo a folga dela)</label></div>
-  <div class="linha"><label><input type="checkbox" ${L.feriadoNaFolga ? "checked" : ""} onchange="setLoja('feriadoNaFolga',this.checked)"> Se o feriado cair no dia de folga da pessoa, ele vale como a folga da semana (ela não ganha outro dia)</label></div>
-  </div>
-  <div class="card"><h2>Feriados e dias especiais</h2>
-  <p class="ajuda">Busque os feriados nacionais pela internet e importe os da sua cidade com um arquivo .ics (procure "feriados [sua cidade] ics"). Nacionais e municipais entram como "loja fecha"; facultativos (Carnaval, Corpus Christi...) entram como "loja abre". Depois é só ajustar cada linha.</p>
-  <div class="linha"><button class="btn" onclick="buscarNacionais(+anoNac.value)">Buscar feriados nacionais de</button>
-    <input type="number" id="anoNac" value="${L.inicio.slice(0, 4)}" min="2000" max="2100" style="width:90px"></div>
-  <div class="linha"><label class="btn">📂 Importar arquivo .ics<input type="file" accept=".ics,text/calendar" multiple style="display:none" onchange="importarIcs(this.files);this.value=''"></label>
-    <span style="color:#6b7280">ou lance um dia:</span> <input type="date" id="dD"> <input type="text" id="dN" placeholder="Nome"> <select id="dT">${Object.entries(TIPOS_DIA).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
-    <button class="btn" onclick="if(!dD.value){aviso('Informe a data.');return;} setDiaLoja(dD.value,dT.value,dN.value)">+ Lançar</button></div>
-  <table class="lista"><tr><th>Data</th><th>Dia</th><th>Nome</th><th>Origem</th><th>O que acontece</th><th></th></tr>
-  ${S.dias.map(x => `<tr style="${x.data < L.inicio || x.data > L.fim ? "opacity:.45" : ""}"><td>${brAno(x.data)}</td><td>${DIAS_SEM[wd(x.data)]}</td><td>${esc(x.nome)}</td><td style="color:#6b7280;font-size:12.5px">${esc((x.cat || "").toLowerCase() || x.origem)}</td>
-    <td><select onchange="setDiaLoja('${x.data}',this.value,${esc(JSON.stringify(x.nome))})">${Object.entries(TIPOS_DIA).map(([k, v]) => `<option value="${k}" ${x.tipo === k ? "selected" : ""}>${v}</option>`).join("")}</select></td>
-    <td><button class="btn perigo mini" onclick="setDiaLoja('${x.data}','','')">Remover</button></td></tr>`).join("")}
-  </table>
-  <p class="ajuda" style="margin-top:8px">Linhas apagadas estão fora do período da escala. Anos cadastrados: ${anos.join(", ") || "nenhum"}.</p></div>`;
-}
-function setLoja(k, v) { S.loja[k] = v; salvar(); }
-
+// ----- feriados -----
 async function buscarNacionais(ano) {
   if (!ano) return;
   let lista;
@@ -544,13 +496,16 @@ function telaBackup() {
   <div class="linha"><button class="btn perigo" onclick="recomecar()">Apagar esta empresa e começar do zero</button></div></div>`;
 }
 function exportarCsv() {
-  const linhas = [["Data", "Dia", "Loja", "Observação", ...S.funcs.map(f => f.nome)].join(";")];
+  const limpo = v => String(v ?? "").replace(/[;\r\n]/g, ","), cab = (nome, k) => [nome, "", "", "", ...S.funcs.map(f => limpo(k(f)))].join(";");
+  const linhas = [];
+  if (temSetores()) linhas.push(cab("Setor", f => (setorDe(f) || { nome: "Sem setor" }).nome));
+  if (listaCargos().length) linhas.push(cab("Cargo", f => f.cargo));
+  linhas.push(["Data", "Dia", "Situação", "Observação", ...S.funcs.map(f => limpo(f.nome))].join(";"));
   for (const d of Object.keys(R.dias).sort()) {
-    const x = R.dias[d];
-    const loja = x.loja === "Fechada regular" ? "Fechada" : x.loja;
-    linhas.push([brAno(d), DIAS_SEM[wd(d)], loja, [x.nome, ...x.obs].filter(Boolean).join(" | ").replace(/;/g, ","), ...S.funcs.map(f => x.st[f.id])].join(";"));
+    const x = R.dias[d], loja = x.loja === "Fechada regular" ? "Fechada" : x.loja;
+    linhas.push([brAno(d), DIAS_SEM[wd(d)], loja, limpo([x.nome, ...new Set(x.obs)].filter(Boolean).join(" | ")), ...S.funcs.map(f => { const q = turnoPor(x.turno[f.id]); return x.st[f.id] + (q ? ` (${limpo(q.nome)})` : ""); })].join(";"));
   }
-  baixar("Escala de folgas - " + S.loja.nome.replace(/[\\/:*?"<>|]/g, "") + ".csv", "\uFEFF" + linhas.join("\r\n"), "text/csv;charset=utf-8");
+  baixar("Escala de folgas - " + nomeArquivo(S.loja.nome) + ".csv", "\uFEFF" + linhas.join("\r\n"), "text/csv;charset=utf-8");
 }
 async function restaurarBackup(txt) {
   let d;
@@ -574,5 +529,5 @@ window.addEventListener("hashchange", () => { const h = location.hash.slice(1); 
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => { });
 if (location.hash.slice(1) in ABAS) aba = location.hash.slice(1);
 mesAtual = mesInicial();
-R = gerarEscala(S);
+calcular();
 desenhar();
