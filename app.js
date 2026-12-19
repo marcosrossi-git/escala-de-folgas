@@ -257,6 +257,7 @@ function rotular() {
   }
 }
 function desenhar() {
+  if (CONSULTA) { desenharConsulta(); return; }
   setTimeout(rotular, 0);
   document.getElementById("empresas").innerHTML = `<select aria-label="Empresa" onchange="trocarEmpresa(this.value)">${Object.entries(BD.empresas).map(([id, e]) => `<option value="${id}" ${id === BD.atual ? "selected" : ""}>${esc(e.loja.nome)}</option>`).join("")}</select>
     <button class="btn claro mini" onclick="novaEmpresa()">+ Empresa</button>`;
@@ -312,6 +313,7 @@ function telaEscala() {
       <div class="nav"><button class="btn claro" aria-label="Mês anterior" onclick="mudaMes(-1)">◀</button><div class="mes">${NOMES_MES[m - 1]} ${y}</div><button class="btn claro" aria-label="Próximo mês" onclick="mudaMes(1)">▶</button></div>
       <div class="seg-visao" role="group" aria-label="Como ver a escala">${[["calendario", "Calendário"], ["tabela", "Tabela"]].map(([k, n]) => `<button class="${v === k ? "on" : ""}" onclick="setVisao('${k}')">${n}</button>`).join("")}</div>
       <button class="btn claro" onclick="copiar(textoMes(${y}, ${m}), 'Escala do mês copiada. Agora é só colar no WhatsApp.')">📋 Copiar para o WhatsApp</button>
+      <button class="btn claro" onclick="abrirLink()">🔗 Link para a equipe</button>
     </div>
     ${barraFiltro()}
     ${v === "tabela" ? `<div class="rola">${tabelaMes(y, m, gente.filter(f => ativaNoMes(f, y, m)), true)}</div>${legendaTabela()}` : paginaMes(y, m, true, gente)}
@@ -526,9 +528,8 @@ async function recomecar() {
 
 function irPara(k) { aba = k; try { history.replaceState(null, "", "#" + k); } catch (e) { } desenhar(); window.scrollTo(0, 0); }
 document.addEventListener("keydown", e => { if (e.key === "Escape") fecharModal(); });
-window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (h in ABAS && h !== aba) { aba = h; desenhar(); } });
+window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (CONSULTA || h.startsWith("ver=")) { location.reload(); return; } if (h in ABAS && h !== aba) { aba = h; desenhar(); } });
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => { });
 if (location.hash.slice(1) in ABAS) aba = location.hash.slice(1);
-mesAtual = mesInicial();
-calcular();
-desenhar();
+if (location.hash.startsWith("#ver=")) abrirConsulta(location.hash.slice(5));
+else { mesAtual = mesInicial(); calcular(); desenhar(); }
