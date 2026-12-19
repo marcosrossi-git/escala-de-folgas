@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 3.2.0
+
+A equipe consulta a escala no próprio celular, sem instalar nada e sem poder mexer.
+
+- **Link para a equipe:** na aba Escala, gere um link do mês ou de vários meses. Cada um escolhe o seu nome e vê se trabalha hoje, a próxima folga e o calendário do mês. Também dá para ver a equipe toda.
+- **Link de uma pessoa só:** pelo cartão dela. Serve para mandar o período inteiro.
+- **Folgas no calendário do celular** e cartão em imagem, direto por quem recebeu o link.
+- **Sem servidor:** a escala vai dentro do próprio link. Licenças e faltas aparecem só como "ausente", e as observações não são enviadas.
+
 ## 3.1.0
 
 Visão gerencial, pensada para quem cuida de muita gente.

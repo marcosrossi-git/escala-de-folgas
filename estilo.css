@@ -252,3 +252,13 @@ table.dim td:nth-last-child(-n+4):not(:last-child) { font-variant-numeric: tabul
 .fechar { margin: 12px 0 0; }
 @media (max-width: 700px) { .duas .card { overflow-x: auto; } .duas table.lista { display: table; font-size: 12.5px; } .duas table.lista tbody { display: table-row-group; } .duas table.lista tr, .duas table.lista tr:first-child { display: table-row; } .duas table.lista td { display: table-cell; padding: 6px 5px; border-bottom: 1px solid #f0f0f0; } .duas table.lista th { font-size: 10.5px; padding: 5px; } .duas table.lista td[data-l]::before { content: none; } .numeros .btn { margin-left: 0; } .num-painel b { font-size: 26px; } }
 @media (max-width: 700px) { .duas table.lista td, .duas table.lista td .sit, .duas table.lista td.sit { white-space: normal; } .duas table.lista td { padding: 6px 4px; font-size: 12px; } .duas table.lista th { padding: 5px 4px; font-size: 10px; } }
+
+/* ---- link "só consulta" ---- */
+.con-topo h2 { margin: 0 0 4px; } .con-topo p { margin: 0; } .con-nome { margin: 0 0 12px; }
+.con-quem { display: block; font-weight: 700; margin-bottom: 14px; } .con-quem select { display: block; width: 100%; max-width: 420px; margin-top: 5px; font-size: 17px; padding: 11px; }
+.con-resumo { display: flex; flex-wrap: wrap; gap: 10px 36px; margin: 0 0 16px; } .con-resumo span { display: block; font-size: 13.5px; color: #4b5563; } .con-resumo b { font-size: 20px; }
+.nav .btn:disabled, .btn:disabled { opacity: .4; cursor: default; }
+.cal-eu { width: 100%; max-width: 640px; table-layout: fixed; border-collapse: separate; border-spacing: 4px; margin: 10px 0 4px -4px; } .cal-eu th { font-size: 12.5px; color: #4b5563; padding: 4px 0; }
+.cal-eu td { height: 58px; text-align: center; border-radius: 8px; padding: 2px; } .cal-eu td b { display: block; font-size: 17px; } .cal-eu td small { display: block; font-size: 11px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.cal-eu td[class] { background: #fff; box-shadow: inset 0 0 0 1px #d1d5db; } .cal-eu td.c-folga { background: #1f2937; color: #fff; box-shadow: none; } .cal-eu td.c-aus { background: #dbeafe; color: #1e3a8a; } .cal-eu td.c-fer { background: #fde2d4; } .cal-eu td.c-fech { background: #e5e7eb; color: #4b5563; } .cal-eu td.c-fora { background: #f9fafb; color: #9ca3af; box-shadow: none; } .cal-eu td.hoje { box-shadow: inset 0 0 0 3px #fbb315; }
+#conteudo > .con-topo { padding-bottom: 14px; } .nav + .rola { margin-top: 10px; }

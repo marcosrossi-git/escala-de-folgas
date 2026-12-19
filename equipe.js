@@ -36,7 +36,7 @@ function barraFiltro() {
   const c = listaCargos(), t = listaTurnos();
   return `<div class="linha filtros">${temSetores() ? `<select aria-label="Setor" onchange="setFiltro('setor',this.value)">${opcoes([["", "Todos os setores"], ...S.setores.map(s => [s.id, s.nome]), ...(S.funcs.some(f => !setorDe(f)) ? [["-", "Sem setor"]] : [])], filtro.setor)}</select>` : ""}
     ${c.length ? `<select aria-label="Cargo" onchange="setFiltro('cargo',this.value)">${opcoes([["", "Todos os cargos"], ...c.map(x => [x, x])], filtro.cargo)}</select>` : ""}
-    ${t.length ? `<select aria-label="Turno" onchange="setFiltro('turno',this.value)">${opcoes([["", "Todos os turnos"], ...t.map(x => [x.id, x.nome])], filtro.turno)}</select>` : ""}
+    ${t.length && !CONSULTA ? `<select aria-label="Turno" onchange="setFiltro('turno',this.value)">${opcoes([["", "Todos os turnos"], ...t.map(x => [x.id, x.nome])], filtro.turno)}</select>` : ""}
     <input type="search" id="fBusca" placeholder="Buscar pelo nome" aria-label="Buscar pelo nome" value="${esc(filtro.busca)}" oninput="clearTimeout(setFiltro.t);setFiltro.t=setTimeout(()=>setFiltro('busca',this.value),250)">
     ${filtrando() ? `<button class="btn claro mini" onclick="limparFiltro();desenhar()">Limpar filtro</button>` : ""}</div>`;
 }

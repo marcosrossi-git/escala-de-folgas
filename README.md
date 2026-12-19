@@ -16,6 +16,10 @@ E o painel mostra onde falta gente:
 
 ![Painel gerencial](docs/img/painel.png)
 
+A equipe recebe um link e cada um vê a sua escala:
+
+<img src="docs/img/consulta.png" alt="Escala de uma pessoa, aberta pelo link" width="300">
+
 ## Para quem serve
 
 | Situação | Como configurar |
@@ -42,6 +46,7 @@ Todos esses casos têm um exemplo pronto na tela inicial.
 - **Imprime** o calendário do mês (A4 deitado, colorido, para pendurar na loja) ou gera **PDF**.
 - **Tabela para o mural:** pessoas nas linhas e dias nas colunas, ideal para equipes grandes.
 - **Cartão de cada pessoa:** imagem ou texto só com a escala dela, para mandar no WhatsApp, ou cartões de papel para recortar.
+- **Link para a equipe:** cada um abre no celular, escolhe o próprio nome e vê as suas folgas, sem poder mudar nada.
 - **Copia a escala do mês em texto** para mandar no WhatsApp.
 - **Folgas no calendário do celular:** gera um arquivo `.ics` com as folgas de cada pessoa.
 - **Exporta para Excel** (`.csv`) e faz **backup** dos dados.
@@ -55,7 +60,7 @@ Todos esses casos têm um exemplo pronto na tela inicial.
 2. **Regras e feriados:** coloque o nome da empresa, o período da escala, os dias em que abre e o mínimo de pessoas por dia. Se precisar, crie os **setores** e os **turnos**. Depois clique em **Buscar feriados nacionais** e importe os feriados da sua cidade. Para achar o arquivo, procure por "feriados *sua cidade* ics" na internet.
 3. **Equipe:** cadastre as pessoas ou cole a lista do Excel. Toque num nome para abrir a ficha. A **ordem da lista** é a ordem do rodízio de sábado.
 4. **Férias, faltas e trocas:** lance o que já sabe.
-5. **Escala:** confira. Clique em qualquer dia para fazer ajustes. Depois imprima, copie para o WhatsApp ou exporte.
+5. **Escala:** confira. Clique em qualquer dia para fazer ajustes. Depois imprima, mande o link para a equipe, copie para o WhatsApp ou exporte.
 6. **Backup:** de vez em quando, baixe um backup.
 
 ### Instalar no celular
@@ -70,6 +75,11 @@ Todos esses casos têm um exemplo pronto na tela inicial.
 Por isso:
 - o que você lançar no computador **não aparece** no celular, e o contrário também vale. Para levar os dados de um aparelho para outro, use **Backup → Baixar** num e **Abrir arquivo de backup** no outro;
 - se você limpar os dados do navegador, perde a escala. **Faça backup.**
+
+**E o link para a equipe?** Ele também não usa servidor: a escala vai dentro do próprio link, depois do `#`, e o navegador não envia essa parte para o site. Mas preste atenção em três coisas:
+- quem tiver o link vê os nomes, os cargos, os horários, as folgas e as férias. Mande só para a equipe;
+- licenças e faltas aparecem como "ausente", sem o motivo;
+- ele é uma foto da escala naquele momento. Se ela mudar, mande um novo. O antigo continua abrindo a versão antiga.
 
 ## As regras da escala
 
@@ -106,6 +116,7 @@ Não tem build, framework nem dependência: são arquivos estáticos.
 | `equipe.js` | A aba Equipe: lista, ficha, filtros e importação |
 | `regras.js` | A aba Regras: setores, turnos, cobertura, ciclos e feriados |
 | `painel.js` | A aba Painel e o fechamento da escala |
+| `consulta.js` | O link "só consulta" e a tela de quem recebe |
 | `exemplos.js` | Os exemplos prontos, com nomes inventados |
 | `visoes.js` | A tabela, o cartão individual e a impressão deles |
 | `motor.js` | **O motor da escala.** Recebe a configuração e devolve a escala. Não usa o navegador, por isso roda no Node também |

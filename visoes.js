@@ -7,7 +7,7 @@
 
 const diasDoMes = (y, m) => { const r = [], mm = `${y}-${String(m).padStart(2, "0")}`; for (let d = mm + "-01"; d.startsWith(mm); d = add(d, 1)) r.push(d); return r; };
 const DL = ["S", "T", "Q", "Q", "S", "S", "D"];
-const SIGLAS = { "Folga": "F", "Férias": "FE", "Licença": "LI", "Falta": "FA" };
+const SIGLAS = { "Folga": "F", "Férias": "FE", "Licença": "LI", "Falta": "FA", "Ausente": "AU" };
 const nomeArquivo = s => String(s).replace(/[\\/:*?"<>|]/g, "").trim();
 
 // o que aparece na casinha de uma pessoa num dia: sigla, classe de cor e texto completo
@@ -46,7 +46,7 @@ function tabelaMes(y, m, gente, tela) {
   } else { corpo = gente.map(pessoa).join(""); pe = conta("Trabalhando", inteiro ? R.dias : null, "", gente); }
   return `<table class="matriz" ${tela ? `onclick="const c=event.target.closest('td[data-d]');if(c)abrirDia(c.dataset.d)"` : ""}><thead><tr><th class="nome">Nome</th>${cab}<th class="tot">Folgas</th></tr></thead><tbody>${corpo}</tbody>${pe ? `<tfoot>${pe}</tfoot>` : ""}</table>`;
 }
-const legendaTabela = () => `<div class="leg-matriz"><span><b class="c-folga">F</b> Folga</span>${listaTurnos().map((q, i) => `<span><b class="q${i % 4}">${esc(q.sigla)}</b> ${esc(q.nome)}${q.ini ? ` (${q.ini}–${q.fim})` : ""}</span>`).join("")}<span><b class="c-aus">FE</b> Férias</span><span><b class="c-aus">LI</b> Licença</span><span><b class="c-aus">FA</b> Falta</span><span><b class="c-fer">&nbsp;</b> Feriado ou fechado</span>${listaTurnos().length ? "" : "<span><b>&nbsp;</b> Trabalha</span>"}</div>`;
+const legendaTabela = (ausencias = [["FE", "Férias"], ["LI", "Licença"], ["FA", "Falta"]]) => `<div class="leg-matriz"><span><b class="c-folga">F</b> Folga</span>${listaTurnos().map((q, i) => `<span><b class="q${i % 4}">${esc(q.sigla)}</b> ${esc(q.nome)}${q.ini ? ` (${q.ini}–${q.fim})` : ""}</span>`).join("")}${ausencias.map(([s, n]) => `<span><b class="c-aus">${s}</b> ${n}</span>`).join("")}<span><b class="c-fer">&nbsp;</b> Feriado ou fechado</span>${listaTurnos().length ? "" : "<span><b>&nbsp;</b> Trabalha</span>"}</div>`;
 
 // folhas A4 deitadas, com no máximo POR_FOLHA pessoas em cada uma
 const POR_FOLHA = 26;
@@ -72,7 +72,8 @@ function abrirCartao(id) {
     <canvas id="cvCartao" class="cartao" role="img" aria-label="Escala de ${esc(f.nome)} em ${NOMES_MES[m - 1]} de ${y}"></canvas>
     <div class="linha" style="margin-top:12px"><button class="btn" onclick="enviarCartao()">📤 Enviar ou baixar imagem</button>
       <button class="btn claro" onclick="copiar(textoPessoa('${id}', ${y}, ${m}), 'Texto copiado. Agora é só colar no WhatsApp.')">📋 Copiar texto</button>
-      <button class="btn claro" onclick="exportarIcsFunc('${id}')">📅 Calendário</button></div>
+      <button class="btn claro" onclick="exportarIcsFunc('${id}')">📅 Calendário</button>${CONSULTA ? "" : `
+      <button class="btn claro" onclick="abrirLink('${id}')">🔗 Link</button>`}</div>
     <div class="linha" style="justify-content:flex-end"><button class="btn claro" onclick="fecharModal()">Fechar</button></div></div></div>`;
   desenharCartao(document.getElementById("cvCartao"), f, y, m);
 }
