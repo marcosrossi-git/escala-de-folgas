@@ -248,7 +248,7 @@ function agendaMes(y, m) {
 }
 
 // ======================= ABAS =======================
-const ABAS = { escala: "Escala", funcs: "Equipe", excecoes: "Férias, faltas e trocas", loja: "Regras e feriados", backup: "Backup" };
+const ABAS = { painel: "Painel", escala: "Escala", funcs: "Equipe", excecoes: "Férias, faltas e trocas", loja: "Regras e feriados", backup: "Backup" };
 
 function rotular() {
   for (const tb of document.querySelectorAll("table.lista")) {
@@ -264,7 +264,7 @@ function desenhar() {
     `<button class="${k === aba ? "on" : ""}" onclick="irPara('${k}')">${v}</button>`).join("");
   const tab = document.querySelector("#abas .on"), faixa = document.getElementById("abas");
   if (tab && faixa.scrollWidth > faixa.clientWidth) faixa.scrollLeft = tab.offsetLeft - faixa.offsetLeft - 40;      // no celular, deixa a aba atual à vista
-  document.getElementById("conteudo").innerHTML = ({ escala: telaEscala, funcs: telaFuncs, excecoes: telaExcecoes, loja: telaLoja, backup: telaBackup })[aba]();
+  document.getElementById("conteudo").innerHTML = ({ painel: telaPainel, escala: telaEscala, funcs: telaFuncs, excecoes: telaExcecoes, loja: telaLoja, backup: telaBackup })[aba]();
 }
 
 const NOME_ALERTA = { minimo: "Dias com menos gente que o mínimo", cobertura: "Falta gente em algum cargo ou turno", folga: "Folgas que não couberam", domingo: "Domingo de folga não cumprido", seguidos: "Mais de 6 dias seguidos de trabalho", descanso: "Menos de 11 horas de descanso", dias: "Dias de trabalho acima do combinado", horas: "Horas acima do limite", troca: "Trocas com problema", regra: "Regras para corrigir", obs: "Observações" };
@@ -319,7 +319,7 @@ function telaEscala() {
     <div class="linha" style="margin:0">Imprimir <select id="impComo">${opcoes([["calendario", "calendário"], ["tabela", "tabela (mural)"], ["cartoes", "cartões individuais"]], v)}</select> de <select id="impDe">${opcoes(meses, mesStr)}</select> até <select id="impAte">${opcoes(meses, mesStr)}</select>
       <button class="btn" onclick="imprimir()">🖨 Imprimir / PDF</button>${filtrando() ? `<span class="fraco">só o que está no filtro (${gente.length} pessoas)</span>` : ""}</div>
   </div>
-  <div class="card">${painelAlertas()}</div>
+  <div class="card">${painelAlertas()}${faixaFechada()}</div>
   ${v === "tabela" || !pequena ? "" : `<div class="card"><h2>Lista do mês</h2>${agendaMes(y, m)}</div>`}
   ${pequena ? `<div class="card"><h2>Semanas deste mês</h2>${tabSem}</div>` : ""}
   <div class="card"><h2>Resumo do período (${brAno(S.loja.inicio)} a ${brAno(S.loja.fim)})</h2>${tabStats}</div>`;
@@ -368,7 +368,7 @@ function addExc(de, func, tipo, ate, obs) {
   if (!ate || ate < de) ate = de;
   S.excecoes.push({ id: uid("e"), func, tipo, de, ate, obs: obs || "" }); salvar();
 }
-function removerExc(id) { S.excecoes = S.excecoes.filter(e => e.id !== id); salvar(); }
+function removerExc(id) { desfolgarGravado(S.excecoes.find(e => e.id === id)); S.excecoes = S.excecoes.filter(e => e.id !== id); salvar(); }
 function setDiaLoja(d, tipo, nome) {
   S.dias = S.dias.filter(x => x.data !== d);
   if (tipo) S.dias.push({ data: d, nome: nome || (tipo === "fechada" ? "Fechado" : tipo === "feriado" ? "Feriado" : ""), tipo, cat: "", origem: "manual" });
@@ -425,10 +425,11 @@ function addTroca(d, a, b, obs) {
   if (a === b) { aviso("Escolha duas pessoas diferentes."); return; }
   if (setorDe(funcPorId(a)) !== setorDe(funcPorId(b))) { aviso("A troca precisa ser entre pessoas do mesmo setor."); return; }
   const semana = add(d, -wd(d));
+  (S.trocas || []).filter(t => t.semana === semana && [t.a, t.b].sort().join() === [a, b].sort().join()).forEach(destrocarGravado);
   S.trocas = (S.trocas || []).filter(t => !(t.semana === semana && [t.a, t.b].sort().join() === [a, b].sort().join()));
   S.trocas.push({ id: uid("t"), semana, a, b, obs: obs || "" }); salvar();
 }
-function removerTroca(id) { S.trocas = (S.trocas || []).filter(t => t.id !== id); salvar(); }
+function removerTroca(id) { destrocarGravado(S.trocas.find(t => t.id === id)); S.trocas = (S.trocas || []).filter(t => t.id !== id); salvar(); }
 
 // ----- feriados -----
 async function buscarNacionais(ano) {

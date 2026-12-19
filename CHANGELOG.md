@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## 3.1.0
+
+Visão gerencial, pensada para quem cuida de muita gente.
+
+- **Painel:** em uma tela, quantas pessoas trabalham, folgam e estão ausentes no dia, e a cobertura do mês por setor. Vermelho é falta de gente, amarelo é no limite. Abra um setor para ver cada cargo e turno.
+- **Tamanho da equipe:** quantas pessoas cada setor, cargo e turno precisa ter para cumprir o mínimo e dar todas as folgas, com e sem férias.
+- **Divisão das folgas:** mostra se os sábados, domingos e folgas estão bem divididos entre as pessoas.
+- **Pessoas por hora do dia** e **férias dos próximos 60 dias**.
+- **Fechar a escala até uma data:** o que já foi divulgado para a equipe não muda mais quando entra gente, férias ou regra nova. Faltas, folgas e trocas ainda podem ser lançadas.
+
 ## 3.0.0
 
 Para empresas com vários setores: supermercado, indústria, hospital, hotel. Backups antigos abrem iguais, e a escala de quem não usa setores não muda.

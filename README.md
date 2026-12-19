@@ -12,6 +12,10 @@ Com vários setores, a escala vira uma tabela, com o total de pessoas de cada se
 
 ![Escala de um hospital com setores e turnos](docs/img/setores.png)
 
+E o painel mostra onde falta gente:
+
+![Painel gerencial](docs/img/painel.png)
+
 ## Para quem serve
 
 | Situação | Como configurar |
@@ -28,6 +32,8 @@ Todos esses casos têm um exemplo pronto na tela inicial.
 
 - **Monta a escala sozinho:** 5x2, 6x1, 12x36, 6x2 e outras, com rodízio de sábado, de domingo e de turnos.
 - **Setores, cargos e turnos:** cada setor com suas regras, e um mínimo de pessoas por cargo e por turno.
+- **Painel gerencial:** cobertura do mês por setor, dias com falta de gente, tamanho ideal da equipe e divisão das folgas.
+- **Fecha a escala divulgada:** depois de avisar a equipe, os dias não mudam mais sozinhos.
 - **Equipes grandes:** importa a lista do Excel, filtra e muda várias pessoas de uma vez.
 - **Confere as regras.** Avisa se falta gente em algum dia, cargo ou turno, ou se alguém trabalha dias ou horas demais, passa de 6 dias seguidos ou tem menos de 11 horas de descanso.
 - **Lida com o dia a dia:** férias, licença ou atestado, faltas, folgas combinadas e **trocas de folga** entre duas pessoas.
@@ -99,6 +105,7 @@ Não tem build, framework nem dependência: são arquivos estáticos.
 | `index.html` | A página |
 | `equipe.js` | A aba Equipe: lista, ficha, filtros e importação |
 | `regras.js` | A aba Regras: setores, turnos, cobertura, ciclos e feriados |
+| `painel.js` | A aba Painel e o fechamento da escala |
 | `exemplos.js` | Os exemplos prontos, com nomes inventados |
 | `visoes.js` | A tabela, o cartão individual e a impressão deles |
 | `motor.js` | **O motor da escala.** Recebe a configuração e devolve a escala. Não usa o navegador, por isso roda no Node também |

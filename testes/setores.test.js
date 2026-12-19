@@ -1,7 +1,7 @@
 // Testes da versão 3: setores, cargos, turnos e escalas contínuas (ciclos)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { gerarEscala, wd, add } = require("../motor.js");
+const { gerarEscala, fecharEscala, dimensionar, wd, add } = require("../motor.js");
 
 const TODOS = Array(7).fill(true);
 const gente = (n, setor, extra = () => ({})) => Array.from({ length: n }, (_, i) => ({ id: `${setor}${i}`, nome: `${setor} ${i}`, horas: 8, seq: i % 6, setor, ...extra(i) }));
@@ -142,4 +142,63 @@ test("exemplos prontos: abrem sem regra impossível e com todo mundo em algum se
 test("equilibrada: quem volta das férias no domingo não recebe duas folgas num dia só", () => {
   const R = gerarEscala(empresa({ metodo: "equilibrada", minimo: 2 }, [], gente(6, "x"), { excecoes: [{ id: "1", func: "x0", tipo: "ferias", de: "2027-03-01", ate: "2027-03-20" }] }));
   assert.deepEqual(R.avisos, []);
+});
+
+// ---------- versão 3.1 ----------
+const iguais = (a, b, quem, filtro = () => true) => { for (const d in a.dias) if (filtro(d)) for (const id of quem) assert.equal(`${a.dias[d].st[id]} ${a.dias[d].turno[id] || ""}`, `${b.dias[d].st[id]} ${b.dias[d].turno[id] || ""}`, `${id} ${d}`); };
+const METODOS = {
+  sequencia: { abre: [true, true, true, true, true, true, false], rodizio: 5, minimo: 2 }, "sequencia-feriado": { metodo: "sequencia", rodizio: 6, minimo: 2, feriadoNaFolga: true },
+  equilibrada: { metodo: "equilibrada", minimo: 3, domingoCada: 3, diasTrabalho: 6 }, ciclo: { metodo: "ciclo", ciclo: ["m", "m", "t", "t", "n", "n", "F", "F"] }, turnos: { metodo: "equilibrada", minimo: 2, turnoSemanas: 2 } };
+
+for (const [nome, regras] of Object.entries(METODOS)) test(`escala fechada (${nome}): fechar não muda nada, nem antes nem depois da data`, () => {
+  const funcs = gente(6, "x", i => ({ turno: ["m", "t", "n"][i % 3], horas: 7 }));
+  const cfg = empresa({ turnos: T3 }, [{ id: "x", nome: "X", regras }], funcs, { dias: [{ data: "2027-04-21", nome: "Tiradentes", tipo: "feriado" }], trocas: [{ id: "t", semana: "2027-02-01", a: "x0", b: "x1" }],
+    excecoes: [{ id: "1", func: "x2", tipo: "ferias", de: "2027-03-01", ate: "2027-03-15" }, { id: "2", func: "x3", tipo: "folga", de: "2027-01-23", ate: "2027-01-23" }] });
+  const antes = gerarEscala(cfg), ids = funcs.map(f => f.id);
+  for (const data of ["2027-01-20", "2027-03-10", "2027-06-30", "2027-12-31"]) {
+    const pub = fecharEscala(cfg, antes, data, 1);
+    assert.equal(wd(pub.ate), 6);
+    const depois = gerarEscala({ ...cfg, publicado: JSON.parse(JSON.stringify(pub)), trocas: cfg.trocas.map(t => ({ ...t, publicada: t.semana <= pub.ate })) });
+    iguais(antes, depois, ids);
+  }
+});
+
+test("escala fechada: gente nova, férias e regra nova não mexem no que já foi divulgado", () => {
+  for (const [nome, regras] of Object.entries(METODOS)) {
+    const funcs = gente(6, "x", i => ({ turno: ["m", "t", "n"][i % 3], horas: 7, fase: i }));
+    const cfg = empresa({ turnos: T3 }, [{ id: "x", nome: "X", regras }], funcs), antes = gerarEscala(cfg), pub = fecharEscala(cfg, antes, "2027-06-30", 1);
+    const outra = { ...cfg, publicado: pub, setores: [{ id: "x", nome: "X", regras: { ...regras, minimo: 1, ciclo: regras.ciclo && ["m", "F"] } }], funcs: [{ id: "n", nome: "Nova", horas: 8, seq: 0, setor: "x", admissao: "2027-05-03" }, ...funcs], excecoes: [{ id: "1", func: "x2", tipo: "ferias", de: "2027-06-07", ate: "2027-06-20" }] };
+    const depois = gerarEscala(outra);
+    iguais(antes, depois, ["x0", "x1", "x3", "x4", "x5"], d => d <= pub.ate);
+    assert.equal(depois.dias["2027-06-10"].st.x2, "Férias", nome);
+    assert.ok(Object.keys(depois.dias).some(d => d >= "2027-05-03" && d <= pub.ate && depois.dias[d].st.n === "Folga"), `${nome}: quem entrou também tem folga`);
+  }
+});
+
+test("escala fechada: troca e folga combinada lançadas depois ainda valem", () => {
+  const cfg = empresa({ abre: [true, true, true, true, true, true, false], rodizio: 5, minimo: 2 }, [], gente(4, "x")), antes = gerarEscala(cfg), pub = fecharEscala(cfg, antes, "2027-06-30", 1);
+  const w = antes.semanas[5], R = gerarEscala({ ...cfg, publicado: pub, trocas: [{ id: "t", semana: w.seg, a: "x0", b: "x1" }] });
+  assert.deepEqual(R.semanas[5].folga.x0, w.folga.x1);
+  assert.deepEqual(R.semanas[5].folga.x1, w.folga.x0);
+});
+
+test("dimensionamento: contas conhecidas", () => {
+  const por = (loja, setores, funcs) => dimensionar(empresa(loja, setores, funcs), "2027-01-04");
+  // 5x2 aberto 7 dias, 10 pessoas por dia: 70 / 5 = 14
+  assert.equal(por({ minimo: 10 }, [], gente(3, "x"))[0].precisa, 14);
+  // com 1 domingo de folga a cada 2 semanas, o domingo manda: 10 × 2 = 20
+  assert.equal(por({ minimo: 10, domingoCada: 2 }, [], gente(3, "x"))[0].precisa, 20);
+  // 12x36 com 3 técnicos de dia e 3 de noite: 6 em cada turno
+  const T = [{ id: "d", nome: "Dia" }, { id: "n", nome: "Noite" }], h = por({ turnos: T }, [{ id: "h", nome: "H", regras: { metodo: "ciclo", ciclo: ["T", "F"], minimos: [{ cargo: "Técnico", turno: "d", qtd: 3 }, { cargo: "Técnico", turno: "n", qtd: 3 }] } }], gente(10, "h", i => ({ cargo: "Técnico", turno: i < 4 ? "d" : "n" })));
+  assert.deepEqual(h.map(l => [l.tem, l.precisa, l.comFerias]), [[4, 6, 8], [6, 6, 8]]);
+  // revezamento MMTTNNFF, 12 por turno: 12 × 8 / 2 = 48, e todos contam para os três turnos
+  const p = por({ turnos: T3 }, [{ id: "p", nome: "P", regras: { metodo: "ciclo", ciclo: ["m", "m", "t", "t", "n", "n", "F", "F"], minimos: T3.map(t => ({ cargo: "", turno: t.id, qtd: 12 })) } }], gente(48, "p"));
+  assert.deepEqual(p.map(l => [l.tem, l.precisa]), [[48, 48], [48, 48], [48, 48]]);
+});
+
+test("dimensionamento: a quantidade indicada é suficiente para a escala sair sem falta", () => {
+  for (const [dt, dom, minimo] of [[5, 0, 4], [5, 3, 6], [6, 3, 6], [6, 2, 5], [5, 2, 8]]) {
+    const loja = { metodo: "equilibrada", diasTrabalho: dt, domingoCada: dom, minimo }, n = dimensionar(empresa(loja, [], gente(minimo, "x")), "2027-01-04")[0].precisa;
+    assert.deepEqual(gerarEscala(empresa(loja, [], gente(n, "x", () => ({ horas: 7 })))).avisos, [], `${dt} dias, domingo ${dom}, mínimo ${minimo}: ${n} pessoas`);
+  }
 });
