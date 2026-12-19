@@ -16,6 +16,8 @@ Funciona no navegador, no computador e no celular (Android e iPhone), sem cadast
 - **Feriados.** Busca os nacionais com um clique e importa os da sua cidade por arquivo `.ics`. Você decide se a loja abre ou fecha em cada um.
 - **Várias empresas** no mesmo programa, cada uma com suas regras, equipe e feriados.
 - **Imprime** o calendário do mês (A4 deitado, colorido, para pendurar na loja) ou gera **PDF**.
+- **Tabela para o mural:** pessoas nas linhas e dias nas colunas, ideal para equipes grandes.
+- **Cartão de cada pessoa:** imagem ou texto só com a escala dela, para mandar no WhatsApp, ou cartões de papel para recortar.
 - **Copia a escala do mês em texto** para mandar no WhatsApp.
 - **Folgas no calendário do celular:** gera um arquivo `.ics` com as folgas de cada pessoa.
 - **Exporta para Excel** (`.csv`) e faz **backup** dos dados.
@@ -75,6 +77,7 @@ Não tem build, framework nem dependência: são arquivos estáticos.
 | Arquivo | O que é |
 |---|---|
 | `index.html` | A página |
+| `visoes.js` | A tabela, o cartão individual e a impressão deles |
 | `motor.js` | **O motor da escala.** Recebe a configuração e devolve a escala. Não usa o navegador, por isso roda no Node também |
 | `app.js` | A interface: abas, calendário, impressão, backup e importação |
 | `estilo.css` | Estilo da tela, do celular e da impressão |

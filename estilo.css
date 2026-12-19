@@ -139,3 +139,46 @@ details summary { cursor: pointer; color: #374151; font-size: 13px; white-space:
 .regras-func { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; font-size: 13px; min-width: 230px; }
 .regras-func input[type=number] { width: 60px; }
 @media (min-width: 701px) { .lista td input[type=text] { max-width: 150px; } }
+
+/* versão 2.1: tabela pessoas × dias, cartões e seletor de visão */
+.seg-visao { display: inline-flex; background: #e5e7eb; border-radius: 8px; padding: 3px; gap: 2px; }
+.seg-visao button { border: 0; background: transparent; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; color: #374151; }
+.seg-visao button.on { background: #fff; color: #111827; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+.rola { overflow: auto; max-height: 78vh; border: 1px solid #e5e7eb; border-radius: 8px; }
+table.matriz { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+table.matriz th, table.matriz td { border-right: 1px solid #e5e7eb; border-bottom: 1px solid #e5e7eb; text-align: center; padding: 0; height: 28px; min-width: 27px; background: #fff; }
+table.matriz thead th { position: sticky; top: 0; z-index: 2; background: #1f2937; color: #fff; height: 38px; font-size: 13px; cursor: pointer; }
+table.matriz thead th small { display: block; font-weight: 400; font-size: 10.5px; color: #d1d5db; }
+table.matriz thead th.fds { background: #374151; }
+table.matriz thead th.hoje { box-shadow: inset 0 -4px 0 #fbb315; }
+table.matriz th.nome { position: sticky; left: 0; z-index: 1; text-align: left; padding: 0 10px; white-space: nowrap; max-width: 190px; overflow: hidden; text-overflow: ellipsis; font-weight: 600; cursor: pointer; }
+table.matriz thead th.nome { z-index: 3; }
+table.matriz th.nome i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 7px; }
+table.matriz td { cursor: pointer; }
+table.matriz tbody tr:hover td:not([class*="c-"]), table.matriz tbody tr:hover th { background: #f3f4f6; }
+table.matriz td.fds:not([class*="c-"]) { background: #f9fafb; }
+table.matriz tfoot td, table.matriz tfoot th { position: sticky; bottom: 0; background: #f3f4f6; font-weight: 700; border-top: 2px solid #9ca3af; }
+table.matriz tfoot td.pouco { background: #fef2f2; color: #991b1b; box-shadow: inset 0 0 0 2px #dc3c3d; }
+.tot { min-width: 48px !important; font-weight: 700; }
+table.matriz td.c-folga, .leg-matriz .c-folga, .mini .c-folga { background: #1f2937; color: #fff; font-weight: 700; }
+table.matriz td.c-aus, .leg-matriz .c-aus, .mini .c-aus { background: #dbeafe; color: #1e3a8a; font-weight: 700; font-size: 11px; }
+table.matriz td.c-fer, .leg-matriz .c-fer, .mini .c-fer { background: #fde2d4; }
+table.matriz td.c-fech, .mini .c-fech { background: #e5e7eb; }
+table.matriz td.c-fora, .mini .c-fora { background: repeating-linear-gradient(135deg, #fff 0 4px, #f3f4f6 4px 8px); }
+.leg-matriz { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: #374151; margin-top: 8px; }
+.leg-matriz b { display: inline-block; min-width: 24px; text-align: center; border: 1px solid #d1d5db; border-radius: 4px; padding: 1px 3px; margin-right: 3px; font-size: 11px; }
+canvas.cartao { width: 100%; max-width: 420px; display: block; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 10px; }
+@media (max-width: 700px) { table.matriz th.nome { max-width: 112px; padding: 0 6px; } table.matriz td, table.matriz thead th { min-width: 30px; } .rola { max-height: 70vh; } .seg-visao button { padding: 9px 12px; } }
+@media print {
+  .pg-tabela table.matriz { table-layout: fixed; font-size: 10.5px; border: 1px solid #6b7280; }
+  .pg-tabela table.matriz th, .pg-tabela table.matriz td { min-width: 0; height: 5.6mm; border-color: #9ca3af; position: static; }
+  .pg-tabela table.matriz thead th { height: 9mm; font-size: 11px; }
+  .pg-tabela table.matriz th.nome { width: 42mm; max-width: 42mm; padding: 0 6px; }
+  .pg-tabela h3 { font-size: 26px; } .pg-tabela .tot { width: 13mm; min-width: 0 !important; }
+  .pg-minis { display: grid !important; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); gap: 5mm; }
+  .mini { border: 1px dashed #9ca3af; padding: 4mm; font-size: 11px; display: flex; flex-direction: column; }
+  .mini-cab { display: flex; justify-content: space-between; border-bottom: 3px solid; padding-bottom: 3px; margin-bottom: 4px; font-size: 14px; }
+  .mini-cab span { font-size: 11px; }
+  .mini table { width: 100%; border-collapse: collapse; table-layout: fixed; flex: 1; }
+  .mini td { border: 1px solid #d1d5db; text-align: center; } .mini td small { display: block; font-size: 8.5px; font-weight: 700; }
+}

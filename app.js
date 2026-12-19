@@ -29,6 +29,11 @@ let S = BD.empresas[BD.atual] || Object.values(BD.empresas)[0];
 let R = null;
 let aba = "escala";
 let mesAtual;
+// visão escolhida na aba Escala ("" = automática: tabela em equipe com mais de 8 pessoas)
+let visao = "";
+try { visao = localStorage.getItem("escala-visao") || ""; } catch (e) { }
+const visaoAtual = () => visao || (S.funcs.length > 8 ? "tabela" : "calendario");
+function setVisao(v) { visao = v; try { localStorage.setItem("escala-visao", v); } catch (e) { } desenhar(); }
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = p => p + Math.random().toString(36).slice(2, 9);
@@ -136,7 +141,7 @@ function celula(d, mes, tela) {
       else if (x === "Férias" || x === "Licença" || x === "Falta") corpo.push(chip(f, x + ":", false));
     }
     if (info.nome) corpo.push(`<div class="nota">${esc(info.nome)}</div>`);
-    if (info.n < S.loja.minimo) { cls.push("falta-gente"); corpo.push(`<div class="alerta">⚠ só ${info.n} na loja</div>`); }
+    if (info.n < info.min) { cls.push("falta-gente"); corpo.push(`<div class="alerta">⚠ só ${info.n} na loja</div>`); }
   }
   if (d === S.loja.inicio) corpo.unshift('<div class="inicio">Início da escala</div>');
   return `<td${clic.replace("__CLS__", cls.join(" "))}><div class="num">${+d.slice(8)}</div>${corpo.join("")}</td>`;
@@ -181,7 +186,8 @@ function mesesEntre(a, b) {
 function imprimir() {
   const de = document.getElementById("impDe").value, ate = document.getElementById("impAte").value;
   if (!de || !ate || de > ate) { aviso("Escolha os meses de início e fim."); return; }
-  document.getElementById("impressao").innerHTML = mesesEntre(de, ate).map(([y, m]) => paginaMes(y, m, false)).join("");
+  const como = document.getElementById("impComo").value, pagina = { calendario: (y, m) => paginaMes(y, m, false), tabela: (y, m) => paginasTabela(y, m, S.funcs), cartoes: (y, m) => paginasCartoes(y, m, S.funcs) }[como];
+  document.getElementById("impressao").innerHTML = mesesEntre(de, ate).map(([y, m]) => pagina(y, m)).join("");
   window.print();
 }
 window.addEventListener("afterprint", () => document.getElementById("impressao").innerHTML = "");
@@ -212,7 +218,7 @@ function agendaMes(y, m) {
         if (s === "Folga") c.push(chip(f, x.troca && x.troca.includes(f.id) ? "⇄ Folga (troca):" : "Folga:", true));
         else if (s === "Férias" || s === "Licença" || s === "Falta") c.push(chip(f, s + ":", false));
       }
-      if (x.n < S.loja.minimo) c.push(`<div class="alerta">⚠ só ${x.n} na loja</div>`);
+      if (x.n < x.min) c.push(`<div class="alerta">⚠ só ${x.n} na loja</div>`);
     }
     if (c.length) itens.push(`<li onclick="abrirDia('${d}')"><div class="dia">${+d.slice(8)}<small>${DS[wd(d)]}</small></div><div class="itens">${c.join("")}</div></li>`);
   }
@@ -270,15 +276,16 @@ function telaEscala() {
   <div class="card">
     <div class="linha" style="justify-content:space-between">
       <div class="nav"><button class="btn claro" onclick="mudaMes(-1)">◀</button><div class="mes">${NOMES_MES[m - 1]} ${y}</div><button class="btn claro" onclick="mudaMes(1)">▶</button></div>
+      <div class="seg-visao" role="group" aria-label="Como ver a escala"><button class="${visaoAtual() === "calendario" ? "on" : ""}" onclick="setVisao('calendario')">Calendário</button><button class="${visaoAtual() === "tabela" ? "on" : ""}" onclick="setVisao('tabela')">Tabela</button></div>
       <div class="linha" style="margin:0"><button class="btn claro" onclick="copiar(textoMes(${y}, ${m}), 'Escala do mês copiada. Agora é só colar no WhatsApp.')">📋 Copiar para o WhatsApp</button></div>
     </div>
-    <div class="linha">Imprimir de <select id="impDe">${opt(mesStr)}</select> até <select id="impAte">${opt(mesStr)}</select>
+    <div class="linha">Imprimir <select id="impComo">${[["calendario", "calendário"], ["tabela", "tabela (mural)"], ["cartoes", "cartões individuais"]].map(([k, v]) => `<option value="${k}" ${k === visaoAtual() ? "selected" : ""}>${v}</option>`).join("")}</select> de <select id="impDe">${opt(mesStr)}</select> até <select id="impAte">${opt(mesStr)}</select>
       <button class="btn" onclick="imprimir()">🖨 Imprimir / PDF</button></div>
-    <p class="ajuda">Toque (ou clique) em um dia para lançar folga combinada, falta, férias, feriado ou fechamento da loja. A escala é recalculada na hora.</p>
-    ${paginaMes(y, m, true)}
+    <p class="ajuda">Toque (ou clique) em um dia para lançar folga combinada, falta, férias, feriado ou fechamento da loja. A escala é recalculada na hora.${visaoAtual() === "tabela" ? " Toque num nome para abrir o cartão da pessoa e mandar no WhatsApp." : ""}</p>
+    ${visaoAtual() === "tabela" ? `<div class="rola">${tabelaMes(y, m, S.funcs.filter(f => ativaNoMes(f, y, m)), true)}</div>${legendaTabela()}` : paginaMes(y, m, true)}
   </div>
-  <div class="card"><h2>Lista do mês</h2>${agendaMes(y, m)}</div>
-  <div class="card"><h2>Semanas deste mês</h2>${tabSem}</div>
+  ${visaoAtual() === "tabela" ? "" : `<div class="card"><h2>Lista do mês</h2>${agendaMes(y, m)}</div>`}
+  ${S.funcs.length > 8 ? "" : `<div class="card"><h2>Semanas deste mês</h2>${tabSem}</div>`}
   <div class="card"><h2>Resumo do período (${brAno(S.loja.inicio)} a ${brAno(S.loja.fim)})</h2>${tabStats}</div>`;
 }
 
@@ -343,7 +350,7 @@ function telaFuncs() {
     <td><input type="date" value="${f.admissao || ""}" onchange="setFunc('${f.id}','admissao',this.value)"></td>
     <td><input type="date" value="${f.desligamento || ""}" onchange="setFunc('${f.id}','desligamento',this.value)"></td>
     <td>${regrasFunc(f)}</td>
-    <td><button class="btn claro mini" onclick="exportarIcsFunc('${f.id}')" title="Baixar as folgas para o calendário do celular">📅 Calendário</button> <button class="btn perigo mini" onclick="removerFunc('${f.id}')">Excluir</button></td></tr>`).join("")}
+    <td><button class="btn claro mini" onclick="abrirCartao('${f.id}')" title="Ver a escala da pessoa, mandar a imagem no WhatsApp ou baixar para o calendário">Cartão</button> <button class="btn perigo mini" onclick="removerFunc('${f.id}')">Excluir</button></td></tr>`).join("")}
   </table>
   <div class="linha" style="margin-top:12px"><input type="text" id="novoNome" placeholder="Nome do novo colaborador"> admissão <input type="date" id="novoAdm">
     <button class="btn" onclick="novaFunc()">+ Adicionar</button></div></div>`;
