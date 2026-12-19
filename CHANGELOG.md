@@ -1,5 +1,21 @@
 # Histórico de versões
 
+## 3.0.0
+
+Para empresas com vários setores: supermercado, indústria, hospital, hotel. Backups antigos abrem iguais, e a escala de quem não usa setores não muda.
+
+- **Setores:** cada um com sua equipe, seu rodízio, seus dias de funcionamento e suas regras. O que não for mudado segue o padrão da empresa.
+- **Cargos e turnos:** mínimo de pessoas por cargo, por turno e por dia da semana. Por exemplo, 2 caixas de manhã e 3 no sábado.
+- **Ciclo contínuo:** 12x36, 24x72, 5x1, 6x2, 4x2 ou um ciclo montado por você, inclusive com revezamento de manhã, tarde e noite.
+- **Rodízio de turnos:** a equipe muda de turno a cada N semanas.
+- **Funciona nos feriados:** para setores que não param.
+- **Descanso de 11 horas:** avisa quando um turno começa cedo demais depois do anterior.
+- **Trabalho combinado:** novo lançamento, para garantir que a pessoa trabalha num dia ou marcar um plantão a mais.
+- **Equipe grande:** filtro por setor, cargo, turno e nome, importação de lista do Excel, mudanças em lote e ficha de cada pessoa.
+- **Avisos agrupados por tipo.** Toque num aviso para ir ao dia.
+- **Exemplos prontos** de loja, supermercado, hospital e indústria.
+- A posição de cada pessoa no ciclo e no rodízio de domingo fica gravada. Quando entra gente nova, quem já estava não muda de lugar no ciclo.
+
 ## 2.1.0
 
 Para equipes maiores e para o mural da loja.

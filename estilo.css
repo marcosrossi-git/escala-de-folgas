@@ -23,7 +23,10 @@ table.lista th { text-align: left; background: #f9fafb; padding: 7px 8px; border
 table.lista td { padding: 6px 8px; border-bottom: 1px solid #f0f0f0; }
 .aviso-ok { background: #ecfdf5; color: #065f46; border-radius: 8px; padding: 10px 14px; font-weight: 600; }
 .aviso-erro { background: #fef2f2; color: #991b1b; border-radius: 8px; padding: 10px 14px; }
-.aviso-erro ul { margin: 6px 0 0; padding-left: 20px; }
+.aviso-erro ul, .aviso-info ul { margin: 6px 0 0; padding-left: 20px; }
+.aviso-info { margin-top: 10px; background: #fffbeb; color: #92400e; border-radius: 8px; padding: 10px 14px; }
+.aviso-erro details, .aviso-info details { margin-top: 6px; }
+.aviso-erro summary, .aviso-info summary { color: inherit; font-size: 14.5px; white-space: normal; }
 .bola { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 6px; }
 .nav { display: flex; align-items: center; gap: 10px; }
 .nav .mes { font-size: 20px; font-weight: 800; min-width: 210px; text-align: center; }
@@ -124,7 +127,7 @@ html, body { overflow-x: hidden; }
 @media print {
   @page { size: A4 landscape; margin: 10mm; }
   body { background: #fff; }
-  .app, .fundo { display: none !important; }
+  .app, .fundo, .toast { display: none !important; }
   #impressao { display: block; }
   #impressao .pagina { height: 186mm; overflow: hidden; page-break-after: always; }
   #impressao .pagina:last-child { page-break-after: auto; }
@@ -182,3 +185,47 @@ canvas.cartao { width: 100%; max-width: 420px; display: block; margin: 0 auto; b
   .mini table { width: 100%; border-collapse: collapse; table-layout: fixed; flex: 1; }
   .mini td { border: 1px solid #d1d5db; text-align: center; } .mini td small { display: block; font-size: 8.5px; font-weight: 700; }
 }
+
+/* versão 3: setores, turnos, ficha e regras */
+.fraco { color: #6b7280; font-size: 13px; font-weight: 400; }
+.card > h3 { margin: 20px 0 8px; font-size: 15px; }
+.link { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; text-align: left; font: inherit; }
+.link:hover { text-decoration: underline; }
+td .link { font-weight: 600; }
+.link.padrao { color: #1b64be; font-size: 12.5px; }
+:focus-visible { outline: 3px solid #93c5fd; outline-offset: 1px; }
+input[type=search], input[type=time] { border: 1px solid #d1d5db; border-radius: 6px; padding: 5px 8px; background: #fff; }
+.filtros { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 8px 10px; }
+.lote { background: #eff6ff; border-radius: 8px; padding: 8px 10px; }
+.pilulas { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 12px; }
+.pilulas button { border: 1px solid #d1d5db; background: #fff; border-radius: 18px; padding: 5px 14px; cursor: pointer; font-weight: 600; color: #374151; }
+.pilulas button.on { background: #1f2937; color: #fff; border-color: #1f2937; }
+.pilulas small { opacity: .65; font-weight: 400; margin-left: 3px; }
+.metodos { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.metodos label { border: 1px solid #d1d5db; border-radius: 8px; padding: 10px 12px; cursor: pointer; }
+.metodos label.on { border-color: #1f2937; box-shadow: inset 0 0 0 1px #1f2937; }
+.metodos span { display: block; color: #6b7280; font-size: 13px; margin-top: 2px; }
+.metodos input { margin: 0 6px 0 0; }
+.ciclo button { width: 44px; height: 48px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; font-weight: 700; cursor: pointer; line-height: 1.15; }
+.ciclo button small { display: block; font-weight: 400; color: #6b7280; font-size: 10.5px; }
+.ciclo button.f { background: #1f2937; color: #fff; } .ciclo button.f small { color: #d1d5db; }
+.ciclo button.mais { border-style: dashed; color: #6b7280; width: 36px; }
+label.dia input { width: 56px; }
+.campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.campos label { font-size: 13px; color: #374151; display: flex; flex-direction: column; gap: 4px; }
+.campos input, .campos select { width: 100%; font-size: 15px; color: #1f2937; } .campos input[type=color] { height: 34px; padding: 2px; }
+.ficha { width: min(680px, 94vw); }
+.acoes { white-space: nowrap; }
+.situ { margin-bottom: 8px; } .situ summary { font-size: 14.5px; } .situ p { margin: 4px 0 4px 14px; font-size: 14px; }
+.exemplos { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.exemplos button { text-align: left; border: 1px solid #d1d5db; border-radius: 10px; background: #fff; padding: 12px 14px; cursor: pointer; }
+.exemplos button:hover { border-color: #1f2937; } .exemplos span { display: block; color: #6b7280; font-size: 13px; margin-top: 3px; }
+.muitos { font-size: 11px; line-height: 1.3; margin-bottom: 4px; } .muitos b { display: block; font-size: 12px; } .muitos.aus { color: #1e3a8a; }
+table.matriz th.nome small { display: block; font-size: 10.5px; font-weight: 400; color: #6b7280; margin-left: 17px; line-height: 1; }
+table.matriz tr.grupo th, table.matriz tr.grupo td { background: #e5e7eb; font-weight: 700; height: 30px; font-size: 12px; }
+table.matriz tr.grupo th.nome { font-size: 13px; cursor: default; }
+table.matriz tr.grupo td.pouco { background: #fef2f2; color: #991b1b; box-shadow: inset 0 0 0 2px #dc3c3d; }
+.q0 { background: #fff4d6 !important; color: #6b4a00; } .q1 { background: #d9f2ea !important; color: #0b4f41; } .q2 { background: #e4dffb !important; color: #3b2a8c; } .q3 { background: #fbe0ea !important; color: #7d1f45; }
+@media (max-width: 700px) { .campos { grid-template-columns: 1fr 1fr; } .acoes { white-space: normal; } input[type=search], input[type=time] { font-size: 16px; min-height: 40px; } .linha > label { padding: 3px 0; } table.equipe tr { position: relative; } }
+@media print { .pg-tabela table.matriz th.nome small { display: inline; margin-left: 5px; } .pg-tabela table.matriz th.nome { white-space: nowrap; } }
+@media (max-width: 700px) { table.denso tr { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: flex-end; } table.denso tr:first-child { display: none; } table.denso td input[type=text] { width: 130px; } table.equipe tr { display: flex; flex-wrap: wrap; gap: 2px 14px; } table.equipe td:nth-child(2) { flex: 1 1 75%; padding-top: 8px; } table.equipe td.acoes { flex-basis: 100%; } }
