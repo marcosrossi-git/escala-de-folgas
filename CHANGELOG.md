@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## 2.1.0
+
+Para equipes maiores e para o mural da loja.
+
+- **Escala em tabela:** pessoas nas linhas e dias do mês nas colunas, com o total de gente trabalhando em cada dia. Entra sozinha em equipes com mais de 8 pessoas.
+- **Impressão em tabela** (A4 deitado). Equipes grandes são divididas em folhas.
+- **Cartão individual:** toque no nome da pessoa para ver a escala só dela e mandar a imagem ou o texto no WhatsApp.
+- **Cartões em papel:** seis por folha, para recortar e entregar.
+- Correção: o alerta de pouca gente no calendário agora considera o mínimo próprio de cada dia.
+
 ## 2.0.0
 
 Regras novas, todas opcionais. Backups da versão 1 abrem iguais e a escala não muda.

@@ -12,4 +12,4 @@ jobs:
           node-version: 22
       - run: npm test
       - name: Conferir sintaxe dos scripts
-        run: node --check motor.js && node --check app.js && node --check sw.js
+        run: node --check motor.js && node --check visoes.js && node --check app.js && node --check sw.js

@@ -294,7 +294,7 @@
         dias[d] = { loja: s.s, nome: s.nome, st: stt, obs, troca: trocados[d] || [] };
         if (s.s === "Aberta") {
           const n = F.filter(f => stt[f.id] === "Trabalha").length;
-          dias[d].n = n;
+          dias[d].n = n; dias[d].min = minimo(d);
           if (n < minimo(d)) avisos.push(`${DIAS_SEM[wd(d)]} ${brAno(d)}: só ${n} pessoa(s) trabalhando (mínimo ${minimo(d)}).`);
         }
       }
