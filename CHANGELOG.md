@@ -1,5 +1,17 @@
 # Histórico de versões
 
+## 3.2.1
+
+Correções no link para a equipe.
+
+- **Link bem mais curto:** de 2.500 para menos de 1.000 letras com 120 pessoas, e cerca de 150 a 350 no link de uma pessoa. Alguns aplicativos de mensagem cortam links muito compridos.
+- **Um link para cada pessoa:** a janela do link agora tem a lista da equipe, com um botão para copiar ou enviar o de cada um.
+- **Só letras e números no link**, sem sinais que os aplicativos confundem com formatação.
+- **Abre em celulares mais antigos:** não depende mais de uma função nova do navegador.
+- **Copiar** funciona também em navegadores que bloqueiam o jeito novo de copiar.
+- **Atualização do programa:** o navegador não mistura mais arquivos da versão nova com os da antiga.
+- Links criados na 3.2.0 continuam abrindo.
+
 ## 3.2.0
 
 A equipe consulta a escala no próprio celular, sem instalar nada e sem poder mexer.

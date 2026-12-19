@@ -116,6 +116,7 @@ Não tem build, framework nem dependência: são arquivos estáticos.
 | `equipe.js` | A aba Equipe: lista, ficha, filtros e importação |
 | `regras.js` | A aba Regras: setores, turnos, cobertura, ciclos e feriados |
 | `painel.js` | A aba Painel e o fechamento da escala |
+| `compacta.js` | Encurta o link "só consulta" |
 | `consulta.js` | O link "só consulta" e a tela de quem recebe |
 | `exemplos.js` | Os exemplos prontos, com nomes inventados |
 | `visoes.js` | A tabela, o cartão individual e a impressão deles |
