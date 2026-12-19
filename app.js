@@ -109,10 +109,14 @@ function baixar(nome, conteudo, tipo) {
 async function copiar(texto, msg) {
   try { await navigator.clipboard.writeText(texto); aviso(msg); }
   catch (e) {
+    // navegador sem essa permissão: tenta do jeito antigo antes de pedir para copiar à mão
+    const t = document.createElement("textarea"); t.value = texto; t.style.cssText = "position:fixed;top:0;opacity:0"; document.body.appendChild(t); t.select();
+    let foi = false; try { foi = document.execCommand("copy"); } catch (e2) { } t.remove();
+    if (foi) { aviso(msg); return; }
     const el = document.getElementById("dialogo");
     el.innerHTML = `<div class="fundo"><div class="janela"><h2>Copie o texto</h2><p class="ajuda">Toque e segure dentro da caixa, escolha "Selecionar tudo" e depois "Copiar".</p>
       <textarea readonly id="dTxt"></textarea><div class="linha" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="dOk">Fechar</button></div></div></div>`;
-    document.getElementById("dTxt").value = texto;
+    document.getElementById("dTxt").value = texto; document.getElementById("dTxt").select();
     document.getElementById("dOk").onclick = () => el.innerHTML = "";
   }
 }
