@@ -98,6 +98,9 @@
     const nomeDe = id => (F.find(f => f.id === id) || {}).nome;
 
     if (!L.inicio || !L.fim || L.inicio > L.fim) { erro("regra", "Período da escala inválido (veja a aba Regras)."); return { dias, semanas, alertas, stats: {} }; }
+    // escala fechada: até "ate" valem os dias gravados, e só depois dele a escala é calculada
+    const pub = st.publicado || null, naPub = new Set(pub ? pub.ids : []), posPub = pub ? Object.fromEntries(pub.ids.map((id, i) => [id, i])) : {};
+    const gravado = (f, d) => pub && pub.dias[d] && naPub.has(f.id) ? pub.dias[d][posPub[f.id]] : undefined;
     let seg = add(L.inicio, -wd(L.inicio));
     while (seg <= L.fim) {
       const sem = [0, 1, 2, 3, 4, 5, 6].map(i => add(seg, i));
@@ -114,7 +117,7 @@
         return p;
       };
       const folga = {}; F.forEach(f => folga[f.id] = []);
-      const usado = new Set();
+      const usado = new Set(), fechada = !!pub && sem[6] <= pub.ate, jaTem = f => fechada && naPub.has(f.id);
       const presentes = (d, exceto) => F.filter(g => g.id !== exceto && !fora(g, d) && !falta(g, d) && !folga[g.id].includes(d)).length;
       // a pessoa pode folgar nesse dia sem furar o mínimo do setor nem o de cada cargo e turno?
       const podeSair = (f, d) => presentes(d, f.id) >= minimo(d) && regrasCob.every(r => !serve(r, f, d)
@@ -126,12 +129,16 @@
       // 1) folgas fixas (exceções do tipo "Folga combinada")
       for (const f of F) for (const d of val) if (fixa(f, d) && !fora(f, d) && S[wd(d)].s === "Aberta") { folga[f.id].push(d); usado.add(d); }
 
-      if (ciclo) for (const f of F) for (const d of abertos) if (codigoCiclo(f, d) === "F" && !fora(f, d) && !obrigado(f, d) && !folga[f.id].includes(d)) folga[f.id].push(d);
+      if (fechada) for (const f of F) for (const d of abertos) {
+        if (obrigado(f, d)) folga[f.id] = folga[f.id].filter(x => x !== d);
+        else if (gravado(f, d) === "F" && !fora(f, d) && !falta(f, d) && !folga[f.id].includes(d)) folga[f.id].push(d);
+      }
+      if (ciclo) for (const f of F) for (const d of abertos) if (!jaTem(f) && codigoCiclo(f, d) === "F" && !fora(f, d) && !obrigado(f, d) && !folga[f.id].includes(d)) folga[f.id].push(d);
       if (metodo === "equilibrada") distribuir();
 
       // 1b) folga no domingo a cada N semanas (quando a loja abre aos domingos)
       const domRegra = new Set(), dom = sem[6];
-      if (metodo === "sequencia" && abertos.includes(dom)) {
+      if (metodo === "sequencia" && !fechada && abertos.includes(dom)) {
         for (const f of F.slice().sort((a, b) => domSeguidos[b.id] - domSeguidos[a.id])) {
           const n = domCada(f);
           if (!n || folga[f.id].includes(dom) || fora(f, dom) || falta(f, dom) || obrigado(f, dom) || domSeguidos[f.id] < n - 1) continue;
@@ -142,7 +149,7 @@
 
       // 2) dia de rodízio (sábado): uma pessoa por vez (ou mais, se configurado), na ordem da equipe
       const dr = +L.rodizio >= 0 ? sem[+L.rodizio] : null;
-      if (metodo === "sequencia" && dr && abertos.includes(dr) && F.some(f => precisaDe(f) > 0)) {
+      if (metodo === "sequencia" && !fechada && dr && abertos.includes(dr) && F.some(f => precisaDe(f) > 0)) {
         const forcados = F.filter(f => folga[f.id].includes(dr) && !domRegra.has(f.id));
         // não pega o rodízio se isso empurrar a outra folga para depois de 6 dias seguidos de trabalho
         const cabe = f => { const prazo = add(ultimoDescanso[f.id], 7);
@@ -175,7 +182,7 @@
       }
 
       // 3) folga da semana em sequência (seg → ter → qua → qui → sex → seg ...)
-      const rest = metodo !== "sequencia" ? [] : F.filter(f => falt(f) > 0).sort((a, b) => SEQ[a.id] - SEQ[b.id] || F.indexOf(a) - F.indexOf(b));
+      const rest = metodo !== "sequencia" ? [] : F.filter(f => !jaTem(f) && falt(f) > 0).sort((a, b) => SEQ[a.id] - SEQ[b.id] || F.indexOf(a) - F.indexOf(b));
       for (const f of rest) {
         if (L.feriadoNaFolga) {                            // feriado no dia da vez: vale como a folga da semana
           const d0 = sem[seqDias[SEQ[f.id] % NS]];
@@ -243,7 +250,7 @@
             for (const g of meus) g.presente[i]++;
             if (!obrigado(f, sem[i])) livres |= 1 << i;
           }
-          if (!disp(f)) continue;
+          if (!disp(f) || jaTem(f)) continue;
           const corrida = Math.max(0, Math.round((toD(val[0]) - toD(ultimoDescanso[f.id])) / 864e5) - 1);   // dias seguidos até ontem
           const n = domCada(f), querDom = !!n && !!(livres >> 6 & 1) && domSeguidos[f.id] >= n - 1;
           // custo que não depende dos colegas: preferências de cada dia
@@ -317,6 +324,7 @@
       for (const t of (st.trocas || []).filter(t => t.semana === seg)) {
         const A = F.find(f => f.id === t.a), B = F.find(f => f.id === t.b);
         if (!A || !B || A === B) continue;
+        if (fechada && t.publicada) { for (const P of [A, B]) for (const d of folga[P.id]) (trocados[d] = trocados[d] || []).push(P.id); continue; }   // a troca já está nos dias gravados
         [folga[A.id], folga[B.id]] = [folga[B.id], folga[A.id]];
         if (ciclo) { turnoTroca[A.id] = B; turnoTroca[B.id] = A; }        // no ciclo, troca também os turnos da semana
         for (const [P, Q] of [[A, B], [B, A]]) for (const d of folga[P.id]) {
@@ -341,7 +349,7 @@
           else if (falta(f, d)) x = "Falta";
           else x = "Trabalha";
           stt[f.id] = x;
-          if (x === "Trabalha" && turnos.length) { const q = turnoDe(turnoTroca[f.id] || f, d); if (q) tur[f.id] = q; }
+          if (x === "Trabalha" && turnos.length) { const g = fechada ? gravado(f, d) : undefined, q = turnoPorId[g] ? g : turnoDe(turnoTroca[f.id] || f, d); if (q) tur[f.id] = q; }
           if (x === "Trabalha") trab[f.id]++; else ultimoDescanso[f.id] = d;
         }
         const obs = (st.excecoes.filter(e => e.obs && e.de <= d && d <= (e.ate || e.de)).map(e => e.obs))
@@ -367,6 +375,12 @@
       }
       const precisa = {}; F.forEach(f => precisa[f.id] = precisaDe(f));
       if (val.length) semanas.push({ seg, fim: add(seg, 6), quem: noRodizio[0] || null, rodizio: noRodizio, folga, trab, precisa });
+      // onde cada um parou na sequência: gravado junto quando a escala é fechada, para continuar do mesmo ponto
+      if (fechada && add(seg, 7) > pub.ate && pub.estado) {
+        F.forEach(f => { if (pub.estado.seq[f.id] !== undefined) SEQ[f.id] = pub.estado.seq[f.id] % NS; });
+        rot = F.length ? pub.estado.rot % F.length : 0; Object.assign(trocas, pub.estado.trocas);
+      }
+      if (val.length) semanas[semanas.length - 1].estado = { seq: { ...SEQ }, rot, trocas: { ...trocas } };
       seg = add(seg, 7);
     }
 
@@ -458,13 +472,14 @@
     const partes = lista.map(s => {
       const F = s.id ? st.funcs.filter(f => f.setor === s.id) : semSetor, tem = new Set(F.map(f => f.id));
       const L = regrasDoSetor(st, cadastrados.length ? s : null);
+      const pub = st.publicado && st.publicado.ate >= st.loja.inicio ? st.publicado : null;
       const sub = { excecoes: st.excecoes.filter(e => tem.has(e.func)), trocas: (st.trocas || []).filter(t => tem.has(t.a) && tem.has(t.b)), dias: st.dias };
-      const chave = cache ? JSON.stringify([L, F, sub]) : "", c = cache && cache.get(s.id);
-      const r = c && c.chave === chave ? c.r : gerarSetor(sub, L, F);
+      const chave = cache ? JSON.stringify([L, F, sub, pub && [pub.ate, pub.em]]) : "", c = cache && cache.get(s.id);
+      const r = c && c.chave === chave ? c.r : gerarSetor(pub ? { ...sub, publicado: { ...pub, estado: (pub.estado || {})[s.id] } } : sub, L, F);
       if (cache) cache.set(s.id, { chave, r });
       return { s, L, F, r };
     });
-    const res = { dias: {}, semanas: [], alertas: [], stats: {}, setores: partes.map(p => ({ id: p.s.id, nome: p.s.nome, loja: p.L, metodo: p.r.metodo, dias: p.r.dias, gente: p.F.map(f => f.id) })) };
+    const res = { dias: {}, semanas: [], alertas: [], stats: {}, setores: partes.map(p => ({ id: p.s.id, nome: p.s.nome, loja: p.L, metodo: p.r.metodo, dias: p.r.dias, semanas: p.r.semanas, gente: p.F.map(f => f.id) })) };
     if (partes.length === 1 && !cadastrados.length) { const r = partes[0].r; res.dias = r.dias; res.semanas = r.semanas; res.stats = r.stats; res.alertas = r.alertas.map(a => ({ ...a, setor: "" })); }
     else for (const { s, r } of partes) {
       for (const [d, x] of Object.entries(r.dias)) {
@@ -491,7 +506,48 @@
     return res;
   }
 
-const Motor = { gerarEscala, regrasDoSetor, fasesAuto, DIAS_SEM, DS, toD, iso, add, wd, br, brAno };
+  // ---------- fechar a escala ----------
+  // Grava a escala como está até o fim da semana de "data". Devolve o objeto para st.publicado.
+  function fecharEscala(st, R, data, em) {
+    let ate = add(data, 6 - wd(data)); if (ate > st.loja.fim) ate = add(st.loja.fim, 6 - wd(st.loja.fim));
+    const ids = st.funcs.map(f => f.id), dias = {}, estado = {};
+    for (const d of Object.keys(R.dias)) if (d <= ate) {
+      const x = R.dias[d]; dias[d] = ids.map(id => x.st[id] === "Folga" ? "F" : x.st[id] === "Trabalha" ? x.turno[id] || "T" : "-");
+    }
+    for (const s of R.setores) { const w = (s.semanas || []).filter(x => x.fim <= ate).pop(); if (w) estado[s.id] = w.estado; }
+    return { ate, em, ids, dias, estado };
+  }
+
+  // ---------- dimensionamento: quantas pessoas cada setor, cargo e turno precisa ter ----------
+  function dimensionar(st, ref) {
+    const teto = x => Math.ceil(x - 1e-9), linhas = [], cad = st.setores || [], ids = new Set(cad.map(s => s.id));
+    const lista = cad.length ? [...cad, { id: "", nome: "Sem setor" }] : [{ id: "", nome: "" }];
+    for (const s of lista) {
+      const L = regrasDoSetor(st, cad.length ? s : null), F = st.funcs.filter(f => (!cad.length || (s.id ? f.setor === s.id : !ids.has(f.setor))) && (!f.desligamento || f.desligamento >= ref) && (!f.admissao || f.admissao <= ref));
+      if (!F.length) continue;
+      const turnos = L.turnos || [], ciclo = L.metodo === "ciclo" && L.ciclo && L.ciclo.length ? L.ciclo : null, abre = [0, 1, 2, 3, 4, 5, 6].filter(w => L.abre[w]);
+      const vale = (base, dia) => abre.map(w => { const v = (dia || [])[w]; return v === null || v === undefined || v === "" ? +base || 0 : +v; });
+      const regras = [{ nome: "Setor todo", min: vale(L.minimo, L.minimoDia), serve: () => true, turno: "" }, ...(L.minimos || []).map(r => ({ nome: [r.cargo, (turnos.find(t => t.id === r.turno) || {}).nome].filter(Boolean).join(" · ") || "Setor todo", min: vale(r.qtd, r.dia), turno: r.turno, serve: f => (!r.cargo || f.cargo === r.cargo) }))];
+      for (const r of regras) {
+        const pico = Math.max(0, ...r.min); if (!pico) continue;
+        const noCiclo = ciclo && r.turno && ciclo.includes(r.turno);                     // o próprio ciclo passa pelo turno
+        const gente = F.filter(f => r.serve(f) && (!r.turno || noCiclo || f.turno === r.turno)); let precisa, comFerias;
+        if (ciclo) {                                                                     // no ciclo cada grupo de dias se cobre sozinho: a reserva das férias é por grupo
+          const vezes = ciclo.length / Math.max(1, ciclo.filter(c => noCiclo ? c === r.turno : c !== "F").length);
+          precisa = teto(pico * vezes); comFerias = teto((pico + teto(pico / 11)) * vezes);
+        }
+        else {
+          const dt = gente.length ? gente.reduce((t, f) => t + (+f.diasTrabalho || +L.diasTrabalho), 0) / gente.length : +L.diasTrabalho, n = L.abre[6] ? +L.domingoCada || 0 : 0;
+          const dias = Math.min(abre.length, dt >= 6 && n ? dt - 1 / n : dt), dom = L.abre[6] ? r.min[abre.indexOf(6)] : 0;   // 6x1 com domingo tem uma folga a mais a cada n semanas
+          precisa = Math.max(pico, teto(r.min.reduce((a, b) => a + b, 0) / Math.max(1, dias)), n > 1 ? teto(dom * n / (n - 1)) : 0);
+        }
+        linhas.push({ setor: s.id, nomeSetor: s.nome, nome: r.nome, pico, tem: gente.length, precisa, comFerias: comFerias || teto(precisa * 12 / 11) });
+      }
+    }
+    return linhas;
+  }
+
+const Motor = { gerarEscala, fecharEscala, dimensionar, regrasDoSetor, fasesAuto, DIAS_SEM, DS, toD, iso, add, wd, br, brAno };
 if (typeof module !== "undefined" && module.exports) module.exports = Motor;
 else Object.assign(raiz, Motor);
 })(typeof globalThis !== "undefined" ? globalThis : this);

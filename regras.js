@@ -96,7 +96,7 @@ function telaLoja() {
   const n = (k, at = "") => `<input type="number" min="0" value="${L[k] ?? ""}" ${at} onchange="setRegra('${k}',this.value===''?0:+this.value)">`;
   const anos = [...new Set(S.dias.map(x => x.data.slice(0, 4)))].sort();
   const mins = s ? (s.regras || {}).minimos || [] : S.loja.minimos || [];
-  return `<div class="card"><h2>Empresa</h2>
+  return `${S.publicado ? `<div class="card">${faixaFechada()}</div>` : ""}<div class="card"><h2>Empresa</h2>
   <div class="linha">Nome <input type="text" value="${esc(S.loja.nome)}" onchange="setLoja('nome',this.value)"> &nbsp; Escala de <input type="date" value="${S.loja.inicio}" onchange="setLoja('inicio',this.value)"> até <input type="date" value="${S.loja.fim}" onchange="setLoja('fim',this.value)">
     <button class="btn perigo mini" onclick="excluirEmpresa()">Excluir esta empresa</button></div>
   <h3>Turnos</h3>

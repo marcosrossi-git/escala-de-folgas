@@ -142,6 +142,27 @@ Depois de tudo, o programa confere e avisa em vermelho quando:
 - uma regra pede mais gente do que existe na equipe;
 - uma troca não é possível (por exemplo, quando a pessoa estaria de férias no dia).
 
+## Escala fechada
+
+Em **"Fechar a escala até uma data"**, o programa grava a folga e o turno de cada pessoa até o domingo daquela semana. Nesses dias:
+
+- cadastrar gente, lançar férias ou mudar uma regra **não mexe na folga de mais ninguém**;
+- faltas, folgas combinadas, trabalhos combinados e trocas lançados depois **ainda valem**, só para quem foi lançado;
+- quem entra na equipe num período fechado recebe as folgas em volta das que já existem.
+
+Depois da data, o cálculo continua de onde parou. Fechar a escala, por si só, não muda nenhum dia.
+
+## Tamanho da equipe (Painel)
+
+Para cada mínimo, o programa calcula quantas pessoas são necessárias:
+
+- **Por semana:** soma do mínimo dos 7 dias ÷ dias de trabalho por pessoa. Exemplo: 10 por dia, loja aberta 7 dias, 5x2: 70 ÷ 5 = **14 pessoas**.
+- **Folga de domingo a cada N semanas:** o domingo precisa de mínimo × N ÷ (N − 1). Vale o maior dos dois números.
+- **Ciclo contínuo:** mínimo × dias do ciclo ÷ dias de trabalho do ciclo. Exemplo: 3 por dia em 12x36: 3 × 2 = **6 pessoas**.
+- **Com férias:** acrescenta 1 pessoa a cada 11, para cobrir um mês de férias por ano. No ciclo, essa reserva é por grupo, porque quem folga num dia não cobre o colega sem quebrar o próprio ciclo.
+
+É uma estimativa: não conta faltas, licenças nem várias férias ao mesmo tempo.
+
 ## Tipos de lançamento
 
 | Tipo | A pessoa trabalha? | Ainda tem folga na semana? |
@@ -187,6 +208,9 @@ O backup (`.json`) tem todas as empresas:
         "turnoSemanas": 0,         // opcional: rodízio de turnos a cada N semanas
         "turnos": [{ "id": "m", "nome": "Manhã", "sigla": "M", "ini": "06:00", "fim": "14:00" }],  // opcional
         "minimos": [{ "cargo": "Caixa", "turno": "m", "qtd": 2, "dia": [null, null, null, null, null, 3, null] }]  // opcional
+      },
+      "publicado": {               // opcional: escala fechada. "dias" segue a ordem de "ids"; F = folga, T = trabalha, id de turno ou "-"
+        "ate": "2027-01-31", "ids": ["f1"], "dias": { "2027-01-04": ["F"] }, "estado": {}
       },
       "setores": [                 // opcional. "regras" aceita os mesmos campos de "loja"
         { "id": "s1", "nome": "Vendas", "regras": { "minimo": 3 } }

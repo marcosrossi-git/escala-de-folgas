@@ -1,7 +1,7 @@
 // Escala de Folgas — service worker: deixa o programa funcionar sem internet.
 // Ao mudar qualquer arquivo do programa, aumente a VERSAO para os aparelhos baixarem a nova.
-const VERSAO = "v3.0.0";
-const ARQUIVOS = ["./", "index.html", "estilo.css", "motor.js", "exemplos.js", "equipe.js", "regras.js", "visoes.js", "app.js", "manifest.webmanifest",
+const VERSAO = "v3.1.0";
+const ARQUIVOS = ["./", "index.html", "estilo.css", "motor.js", "exemplos.js", "equipe.js", "regras.js", "visoes.js", "painel.js", "app.js", "manifest.webmanifest",
   "icones/icone.svg", "icones/icone-180.png", "icones/icone-192.png", "icones/icone-512.png"];
 
 self.addEventListener("install", e => {
