@@ -80,6 +80,22 @@ segunda → terça → quarta → quinta → sexta → segunda → ...
 
 Quem tem a vez mais cedo na semana escolhe primeiro.
 
+## 4b. Método equilibrado
+
+O passo 3 (rodízio) e o passo 4 (sequência) são o método **"Em sequência"**. Existe um segundo, o **"Equilibrada"**, melhor para equipes grandes e para loja aberta todo dia.
+
+Ele testa, para cada pessoa, todas as combinações de dias da semana e fica com a melhor, nesta ordem de importância:
+
+1. não deixar a loja abaixo do **mínimo**;
+2. dar **todas as folgas** da semana;
+3. ninguém trabalhar mais de **6 dias seguidos**;
+4. cumprir a **folga de domingo**;
+5. preferências: dias em que a pessoa não pode folgar, espalhar as folgas, dividir os fins de semana por igual e juntar as folgas.
+
+**Automático** usa a sequência, menos em loja **aberta 7 dias com 6 dias de trabalho**. Nesse caso, avançar a folga um dia por semana daria sempre 7 dias seguidos de trabalho.
+
+**Folgas extras no 6x1:** com domingo de folga a cada 3 semanas, uma folga por semana não basta. Entre a folga da semana anterior e o domingo haveria 7 ou mais dias de trabalho. O programa inclui uma folga a mais nessa semana e mostra o total em "Observações da escala".
+
 ## 5. Trocas e conferência
 
 **Troca de folga:** duas pessoas trocam os dias de folga **naquela semana**. As semanas seguintes não mudam.

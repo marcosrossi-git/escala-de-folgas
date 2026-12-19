@@ -187,3 +187,47 @@ test("v2 #5: loja aberta aos domingos, cada pessoa folga 1 domingo a cada 3", ()
     }
   }
 });
+
+// confere, pessoa por pessoa: nunca 7 dias seguidos e nunca N domingos trabalhados em sequência
+function conferePessoas(cfg, R, nDom) {
+  const ds = Object.keys(R.dias).sort();
+  for (const f of cfg.funcs) {
+    let run = 0, dom = 0;
+    for (const d of ds) {
+      const t = R.dias[d].st[f.id] === "Trabalha";
+      run = t ? run + 1 : 0;
+      assert.ok(run <= 6, `${f.id}: 7 dias seguidos até ${d}`);
+      if (wd(d) === 6) { dom = t ? dom + 1 : 0; const n = f.domingoCada || nDom; if (n) assert.ok(dom < n, `${f.id}: ${dom} domingos seguidos até ${d}`); }
+    }
+  }
+}
+test("6x1 com 20 pessoas e loja aberta todo dia: domingo a cada 3 semanas (e a cada 2 para algumas), sem avisos", () => {
+  const cfg = lojaBase({
+    loja: { abre: Array(7).fill(true), rodizio: -1, diasTrabalho: 6, domingoCada: 3, minimo: 10 },
+    funcs: Array.from({ length: 20 }, (_, i) => ({ id: "p" + i, nome: "P" + i, horas: 7.33, seq: i % 7, domingoCada: i < 10 ? 2 : "" })),
+  });
+  const R = gerarEscala(cfg);
+  assert.deepEqual(R.avisos, []);
+  conferePessoas(cfg, R, 3);
+  for (const s of R.semanas.slice(1, -1)) for (const f of cfg.funcs) assert.ok(s.folga[f.id].length >= 1);
+});
+
+test("equilibrada: respeita férias, folga combinada e mínimo, e as folgas de domingo não se acumulam", () => {
+  const cfg = lojaBase({
+    loja: { abre: Array(7).fill(true), rodizio: -1, metodo: "equilibrada", domingoCada: 3, minimo: 5 },
+    funcs: Array.from({ length: 12 }, (_, i) => ({ id: "p" + i, nome: "P" + i, horas: 8, seq: i % 7 })),
+    excecoes: [{ id: "1", func: "p0", tipo: "ferias", de: "2027-03-01", ate: "2027-03-30" }, { id: "2", func: "p1", tipo: "folga", de: "2027-03-10", ate: "2027-03-10" }],
+  });
+  const R = gerarEscala(cfg);
+  assert.deepEqual(R.avisos, []);
+  conferePessoas(cfg, R, 3);
+  assert.equal(R.dias["2027-03-10"].st.p1, "Folga");
+  assert.equal(R.dias["2027-03-15"].st.p0, "Férias");
+  for (const [d, x] of Object.entries(R.dias)) if (wd(d) === 6) assert.ok(x.n >= 7, `${d}: ${x.n}`);
+});
+
+test("equilibrada: quando não dá, avisa em vez de furar o mínimo", () => {
+  const R = gerarEscala(lojaBase({ loja: { metodo: "equilibrada", minimo: 3 } }));
+  assert.ok(R.avisos.some(a => a.includes("não coube")));
+  for (const x of Object.values(R.dias)) if (x.loja === "Aberta") assert.equal(x.n, 3);
+});

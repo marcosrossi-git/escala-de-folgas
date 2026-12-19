@@ -55,6 +55,7 @@ O resumo está abaixo. A explicação completa, com exemplos, está em **[docs/R
 | Mínimo de pessoas por dia | 2 | ✔ (também um mínimo diferente por dia) |
 | Dias de trabalho por semana | 5 (5x2) | ✔ (também por pessoa, ex.: meio período) |
 | Limite de horas por semana (só confere) | 44h | ✔ |
+| Como distribuir as folgas | automático | ✔ (em sequência ou equilibrada) |
 | Dia de folga em rodízio | sábado, 1 pessoa por vez | ✔ (outro dia, mais pessoas por vez ou nenhum) |
 | Folga no domingo a cada N semanas (loja que abre domingo) | desligado | ✔ (também por pessoa) |
 | Dias em que uma pessoa não pode folgar | nenhum | ✔ (por pessoa) |

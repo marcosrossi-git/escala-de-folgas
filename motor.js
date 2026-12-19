@@ -17,7 +17,12 @@
   const toD = s => { const [y, m, d] = s.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)); };
   const iso = D => D.toISOString().slice(0, 10);
   const add = (s, n) => iso(new Date(toD(s).getTime() + n * 864e5));
-  const wd = s => (toD(s).getUTCDay() + 6) % 7;           // 0 = segunda ... 6 = domingo
+  const memoWd = new Map();
+  const wd = s => {                                       // 0 = segunda ... 6 = domingo
+    let w = memoWd.get(s);
+    if (w === undefined) memoWd.set(s, w = (toD(s).getUTCDay() + 6) % 7);
+    return w;
+  };
   const br = s => s.slice(8, 10) + "/" + s.slice(5, 7);
   const brAno = s => br(s) + "/" + s.slice(0, 4);
 
@@ -32,7 +37,8 @@
       if (e && e.tipo === "fechada") return { s: "Fechada", nome: e.nome || "Loja fechada" };
       return { s: "Aberta", nome: e && e.tipo === "aberta" ? e.nome : "" };
     };
-    const exc = (f, d, tipos) => st.excecoes.find(e => e.func === f.id && tipos.includes(e.tipo) && e.de <= d && d <= (e.ate || e.de));
+    const excDe = {}; F.forEach(f => excDe[f.id] = []); for (const e of st.excecoes) if (excDe[e.func]) excDe[e.func].push(e);
+    const exc = (f, d, tipos) => excDe[f.id].find(e => tipos.includes(e.tipo) && e.de <= d && d <= (e.ate || e.de));
     const contratada = (f, d) => (!f.admissao || d >= f.admissao) && (!f.desligamento || d <= f.desligamento);
     const fora = (f, d) => !contratada(f, d) || !!exc(f, d, ["ferias", "licenca"]);
     const falta = (f, d) => !!exc(f, d, ["falta"]);
@@ -46,7 +52,14 @@
     const diasTrab = f => vazio(f.diasTrabalho) ? +L.diasTrabalho : +f.diasTrabalho;
     const qtdRod = Math.max(1, +L.rodizioQtd || 1);
     const domCada = f => vazio(f.domingoCada) ? (+L.domingoCada || 0) : +f.domingoCada;
-    const domSeguidos = {}; F.forEach(f => domSeguidos[f.id] = 0);   // domingos trabalhados em sequência
+    // domingos trabalhados em sequência. Cada pessoa começa num ponto do ciclo, para as folgas não caírem todas no mesmo domingo
+    const domSeguidos = {}, vezDom = {};
+    F.forEach(f => { const n = domCada(f); domSeguidos[f.id] = n ? n - 1 - (vezDom[n] = (vezDom[n] ?? -1) + 1) % n : 0; });
+    // "sequencia": a folga avança um dia por semana. "equilibrada": escolhe os dias com mais gente sobrando.
+    // Loja aberta 7 dias com 6 de trabalho: avançar um dia daria sempre 7 dias seguidos, por isso o automático usa a equilibrada.
+    const metodo = L.metodo || (L.abre.every(Boolean) && +L.diasTrabalho >= 6 ? "equilibrada" : "sequencia");
+    const fds = {}, ultimosDias = {}; F.forEach(f => { fds[f.id] = 0; ultimosDias[f.id] = []; });
+    let extras = 0;
     const seqDias = [0, 1, 2, 3, 4, 5, 6].filter(w => L.abre[w] && w !== +L.rodizio && podeFolgar(w));
     const ultimoPermitido = seqDias.length ? Math.max(...seqDias) : 6;   // fora dos dias escolhidos: começa pelo dia seguinte a eles
     const outrosDias = [0, 1, 2, 3, 4, 5, 6].filter(w => L.abre[w] && w !== +L.rodizio && !podeFolgar(w))
@@ -86,9 +99,11 @@
       // 1) folgas fixas (exceções do tipo "Folga combinada")
       for (const f of F) for (const d of val) if (fixa(f, d) && !fora(f, d) && S[wd(d)].s === "Aberta") { folga[f.id].push(d); usado.add(d); }
 
+      if (metodo === "equilibrada") distribuir();
+
       // 1b) folga no domingo a cada N semanas (quando a loja abre aos domingos)
       const domRegra = new Set(), dom = sem[6];
-      if (abertos.includes(dom)) {
+      if (metodo !== "equilibrada" && abertos.includes(dom)) {
         for (const f of F.slice().sort((a, b) => domSeguidos[b.id] - domSeguidos[a.id])) {
           const n = domCada(f);
           if (!n || folga[f.id].includes(dom) || fora(f, dom) || falta(f, dom) || domSeguidos[f.id] < n - 1) continue;
@@ -99,7 +114,7 @@
 
       // 2) dia de rodízio (sábado): uma pessoa por vez (ou mais, se configurado), na ordem da equipe
       const dr = +L.rodizio >= 0 ? sem[+L.rodizio] : null;
-      if (dr && abertos.includes(dr) && F.some(f => precisaDe(f) > 0)) {
+      if (metodo !== "equilibrada" && dr && abertos.includes(dr) && F.some(f => precisaDe(f) > 0)) {
         const forcados = F.filter(f => folga[f.id].includes(dr) && !domRegra.has(f.id));
         // não pega o rodízio se isso empurrar a outra folga para depois de 6 dias seguidos de trabalho
         const cabe = f => { const prazo = add(ultimoDescanso[f.id], 7);
@@ -132,7 +147,7 @@
       }
 
       // 3) folga da semana em sequência (seg → ter → qua → qui → sex → seg ...)
-      const rest = F.filter(f => falt(f) > 0).sort((a, b) => SEQ[a.id] - SEQ[b.id] || F.indexOf(a) - F.indexOf(b));
+      const rest = metodo === "equilibrada" ? [] : F.filter(f => falt(f) > 0).sort((a, b) => SEQ[a.id] - SEQ[b.id] || F.indexOf(a) - F.indexOf(b));
       for (const f of rest) {
         if (L.feriadoNaFolga) {                            // feriado no dia da vez: vale como a folga da semana
           const d0 = sem[seqDias[SEQ[f.id] % NS]];
@@ -171,6 +186,76 @@
           folga[f.id].push(esc); usado.add(esc);
           if (esc !== dr) SEQ[f.id] = (SEQ[f.id] + 1) % NS;
           if (!seqDias.includes(wd(esc)) && esc !== dr) avisosInfo.push(`Semana de ${brAno(seg)}: ${f.nome} folga ${DIAS_SEM[wd(esc)].toLowerCase()} ${br(esc)} (não coube nos dias de folga escolhidos).`);
+        }
+      }
+
+      // Método equilibrado: para cada pessoa, testa todas as combinações de dias da semana e fica com a de menor "custo".
+      // A ordem de importância é: mínimo de pessoas > folga da semana > 6 dias seguidos > domingo > preferências.
+      function distribuir() {
+        const dom = sem[6];
+        // grupos que precisam de cobertura (por enquanto só um: a loja toda), com contagem por dia da semana (0 = seg)
+        const loja = { f: new Set(F), gente: Array(7).fill(0), presente: Array(7).fill(0), min: sem.map(minimo) };
+        const grupos = [loja];
+        const aberto = sem.map(d => abertos.includes(d)), noPeriodo = sem.map(d => val.includes(d));
+        const media = F.reduce((s, f) => s + fds[f.id], 0) / Math.max(1, F.length);
+        const pessoa = [];
+        for (const f of F) {
+          const fixas = folga[f.id], meus = grupos.filter(g => g.f.has(f));
+          let livres = 0, descansa = 0;
+          for (let i = 0; i < 7; i++) {
+            if (!aberto[i] || fora(f, sem[i]) || falta(f, sem[i])) { descansa |= 1 << i; continue; }
+            for (const g of meus) g.gente[i]++;
+            if (fixas.includes(sem[i])) { descansa |= 1 << i; continue; }
+            for (const g of meus) g.presente[i]++;
+            livres |= 1 << i;
+          }
+          if (!disp(f)) continue;
+          const corrida = Math.max(0, Math.round((toD(val[0]) - toD(ultimoDescanso[f.id])) / 864e5) - 1);   // dias seguidos até ontem
+          const n = domCada(f), querDom = !!n && !!(livres >> 6 & 1) && domSeguidos[f.id] >= n - 1;
+          // custo que não depende dos colegas: preferências de cada dia
+          const gosto = sem.map((d, i) => (naoPode(f, d) ? 800 : 0) + (podeFolgar(i) ? 0 : 100) + (i >= 5 ? 5 * (fds[f.id] - media) : 0) + (ultimosDias[f.id].includes(i) ? 2 : 0));
+          pessoa.push({ f, ordem: pessoa.length, meus, livres, descansa, corrida, querDom, n, gosto, k: Math.max(0, precisaDe(f) - fixas.length), sub: 0 });
+        }
+        const conta = b => { let n = 0; while (b) { b &= b - 1; n++; } return n; };
+        const escolher = p => {
+          for (let i = 0; i < 7; i++) if (p.sub >> i & 1) for (const g of p.meus) g.presente[i]++;
+          const peso = p.gosto.map((c, i) => {
+            for (const g of p.meus) {
+              if (g.presente[i] - 1 < g.min[i]) c += 4000;
+              c += 90 * (g.gente[i] - g.presente[i] + 1) / Math.max(1, g.gente[i] - g.min[i]);
+            }
+            return c;
+          });
+          let melhor = 0, mc = Infinity;
+          for (let b = 0; b < 128; b++) {
+            if (b & ~p.livres) continue;
+            const dif = conta(b) - p.k;
+            if (dif > 1) continue;
+            let c = dif < 0 ? -3000 * dif : 60 * dif, run = p.corrida;
+            for (let i = 0; i < 7; i++) {
+              if (!noPeriodo[i]) continue;
+              if ((p.descansa | b) >> i & 1) run = 0; else if (++run > 6) c += 2500;
+              if (b >> i & 1) c += peso[i];
+            }
+            c += run * run * 0.25;                                      // deixa margem para a semana que vem
+            if (p.querDom && !(b >> 6 & 1)) c += 1500;
+            c -= 6 * conta(b & b >> 1);                                 // prefere folgas juntas
+            if (c < mc - 1e-9) { mc = c; melhor = b; }
+          }
+          const mudou = melhor !== p.sub;
+          p.sub = melhor;
+          for (let i = 0; i < 7; i++) if (melhor >> i & 1) for (const g of p.meus) g.presente[i]--;
+          return mudou;
+        };
+        // quem tem menos opção escolhe primeiro; depois todos revisam a escolha até ninguém querer mudar
+        pessoa.sort((a, b) => b.querDom - a.querDom || b.corrida - a.corrida || a.ordem - b.ordem);
+        for (let volta = 0; volta < 5; volta++) if (!pessoa.map(escolher).some(Boolean)) break;
+        for (const p of pessoa) {
+          const n = conta(p.sub);
+          folga[p.f.id].push(...sem.filter((d, i) => p.sub >> i & 1)); folga[p.f.id].sort();
+          if (n > p.k) extras += n - p.k;
+          if (n < p.k) avisos.push(`Semana de ${brAno(seg)}: não coube a folga de ${p.f.nome} sem deixar a loja com menos gente que o mínimo.`);
+          if (p.querDom && !(p.sub >> 6 & 1)) avisos.push(`Semana de ${brAno(seg)}: ${p.f.nome} precisava folgar no domingo ${br(dom)} (folga no domingo a cada ${p.n} semanas), mas a loja ficaria com menos de ${pessoas(minimo(dom))}.`);
         }
       }
 
@@ -216,6 +301,8 @@
       for (const f of F) {
         if (trab[f.id] > diasTrab(f)) avisos.push(`Semana de ${brAno(seg)}: ${f.nome} trabalha ${trab[f.id]} dias (máximo ${diasTrab(f)}).`);
         if (val.includes(dom) && contratada(f, dom)) domSeguidos[f.id] = dias[dom].st[f.id] === "Trabalha" ? domSeguidos[f.id] + 1 : 0;
+        ultimosDias[f.id] = folga[f.id].map(wd);
+        fds[f.id] += folga[f.id].filter(d => wd(d) >= 5).length;
         const h = trab[f.id] * (+f.horas || 0);
         if (L.limiteHoras && h > L.limiteHoras) avisos.push(`Semana de ${brAno(seg)}: ${f.nome} faz ${h}h (limite ${L.limiteHoras}h).`);
       }
@@ -223,6 +310,8 @@
       if (val.length) semanas.push({ seg, fim: add(seg, 6), quem: noRodizio[0] || null, rodizio: noRodizio, folga, trab, precisa });
       seg = add(seg, 7);
     }
+
+    if (extras) avisosInfo.push(`Foram incluídas ${extras} folgas extras no período, para cumprir o domingo de folga sem ninguém trabalhar 7 dias seguidos.`);
 
     // dias seguidos de trabalho
     const ordem = Object.keys(dias).sort();

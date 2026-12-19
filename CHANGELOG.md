@@ -10,6 +10,7 @@ Regras novas, todas opcionais. Backups da versão 1 abrem iguais e a escala não
 - **Dias em que a pessoa não pode folgar** (#4): por exemplo, quem estuda e precisa da folga fora do sábado.
 - **Folga no domingo a cada N semanas** (#5): para loja que abre aos domingos. Também dá para mudar por pessoa.
 - Na aba Equipe, cada pessoa tem agora o campo **Regras próprias**.
+- **Distribuição equilibrada:** novo método para equipes grandes e para o 6x1 com a loja aberta todo dia. Ninguém trabalha 7 dias seguidos e as folgas de domingo se espalham pelas semanas.
 - O rodízio não dá o sábado a quem passaria de 6 dias seguidos de trabalho.
 
 ## 1.0.0
