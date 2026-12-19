@@ -133,3 +133,9 @@ html, body { overflow-x: hidden; }
 }
 .rodape { max-width: 1250px; margin: 0 auto; padding: 4px 18px 24px; color: #6b7280; font-size: 12.5px; }
 .rodape a { color: #374151; }
+
+/* versão 2: regras próprias de cada pessoa */
+details summary { cursor: pointer; color: #374151; font-size: 13px; white-space: nowrap; }
+.regras-func { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; font-size: 13px; min-width: 230px; }
+.regras-func input[type=number] { width: 60px; }
+@media (min-width: 701px) { .lista td input[type=text] { max-width: 150px; } }
