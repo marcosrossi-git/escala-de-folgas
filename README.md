@@ -1,4 +1,4 @@
-# Escala de Folgas
+# ESKHORA
 
 Programa para montar a escala de folgas e turnos de uma empresa, no computador ou no celular.
 

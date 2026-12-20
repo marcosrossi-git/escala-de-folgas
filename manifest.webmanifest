@@ -1,16 +1,17 @@
 {
-  "name": "Escala de Folgas",
-  "short_name": "Escala",
+  "name": "ESKHORA",
+  "short_name": "ESKHORA",
   "description": "Monte a escala de folgas da sua equipe.",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f3f4f6",
-  "theme_color": "#1f2937",
+  "background_color": "#E5EBF7",
+  "theme_color": "#07152F",
   "icons": [
     { "src": "icones/icone-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icones/icone-android-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icones/icone-android-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
